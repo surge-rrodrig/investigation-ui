@@ -12,7 +12,6 @@
 - [ ] Runs the apps start: no request queued past 5 minutes with `DISPATCHED_AT` set, and no `EVIDENCE_T: keeping rows failed` in a run's output.
 - [x] Open both published apps and confirm their texts show (they now come from the Wording component).
 - [x] Try Hex's "Update available" button on the Wording component in an app.
-- [ ] Find the cause of duplicate stale outputs in "Case header" and the request status (seen once). Until then, check before each publish.
 - [x] `user_metrics` type 2: confirm it is paid plus pending, fix the "Earnings summary" comment, and explain the $23,000 gap for `3J46M43DQNAN`.
 
 ## Do

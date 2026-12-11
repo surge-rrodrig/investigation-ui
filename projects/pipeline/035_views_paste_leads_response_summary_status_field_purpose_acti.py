@@ -30,6 +30,10 @@ s AS (
     COALESCE(p.DEST_ITEM_LABEL, '(special: ' || p.DEST_SPECIAL_LOCATION || ')', '(non-item surface)') AS FIELD_LABEL, p.DEST_ITEM_ID,
     p.FIELD_PURPOSE, p.FIELD_APP_FILLED, p.RULE_STATE, p.RULE_BASIS, p.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, p.TOTAL_PASTE_SIGNALS,
     OBJECT_KEYS(p.PASTE_SIGNALS:bySignal)[0]::string AS SIGNAL, OBJECT_KEYS(p.PASTE_SIGNALS:byPlatform)[0]::string AS PLATFORM, ARRAY_SIZE(OBJECT_KEYS(p.PASTE_SIGNALS:bySignal)) AS SIGNAL_COUNT,
+    (ARRAY_SIZE(OBJECT_KEYS(p.PASTE_SIGNALS:bySignal)) - IFF(p.PASTE_SIGNALS:bySignal:"Google Sans Text font" IS NOT NULL, 1, 0) - IFF(p.PASTE_SIGNALS:bySignal:"Google Sans font" IS NOT NULL, 1, 0)
+       - IFF(p.PASTE_SIGNALS:bySignal:"empty <head></head> (LLM contenteditable)" IS NOT NULL, 1, 0)) AS TOOL_SIGNAL_COUNT,      -- marks that belong to one tool: not the Google font, not the copy-button mark that names no tool
+    (p.PASTE_SIGNALS:bySignal:"Google Sans Text font" IS NOT NULL OR p.PASTE_SIGNALS:bySignal:"Google Sans font" IS NOT NULL) AS HAS_GOOGLE_FONT_SIGNAL,
+    (p.PASTE_SIGNALS:bySignal:"empty <head></head> (LLM contenteditable)" IS NOT NULL) AS HAS_COPY_BUTTON_SIGNAL,
     COALESCE(cb.PROJECT_HAS_COPY_BUTTON, FALSE) AS PROJECT_HAS_COPY_BUTTON, (fb.ITEM_ID IS NOT NULL) AS DEST_FIELD_HAS_COPY_BUTTON, ct.COPIED_IN_TASK_FROM, p.TEXT_LENGTH, p.TEXT_CAPPED,
     LEFT(REGEXP_REPLACE(p.EVENT_TEXT, '[[:space:]]+', ' '), 300) AS TEXT_300
   FROM HEX_DATA.__WORKER_INVESTIGATION.PASTE_EVENTS_LABELLED p LEFT JOIN cb ON cb.PROJECT_ID = p.PROJECT_ID
@@ -37,7 +41,10 @@ s AS (
     LEFT JOIN ct ON ct.TASK_RESPONSE_ID = p.TASK_RESPONSE_ID AND ct.EVENT_INDEX = p.EVENT_INDEX
   WHERE p.TOTAL_PASTE_SIGNALS > 0
 )
-SELECT s.*, (s.SIGNAL LIKE 'empty <head>%') AS SIGNAL_IS_EMPTY_HEAD_COPY_BUTTON, (s.PLATFORM IS NOT NULL AND s.PLATFORM <> 'Unattributed' AND NOT (s.SIGNAL_COUNT = 1 AND s.SIGNAL LIKE 'empty <head>%')) AS SIGNAL_NAMES_A_TOOL,
+SELECT s.*, (s.SIGNAL LIKE 'empty <head>%') AS SIGNAL_IS_EMPTY_HEAD_COPY_BUTTON, (s.PLATFORM IS NOT NULL AND s.PLATFORM <> 'Unattributed' AND NOT (s.SIGNAL_COUNT = 1 AND s.SIGNAL LIKE 'empty <head>%') AND s.TOOL_SIGNAL_COUNT > 0) AS SIGNAL_NAMES_A_TOOL,
+  -- The Google Sans Text font is left by Gemini and also by files opened in Google Drive (reproduced 2026-12-11), so on its own it names no tool:
+  -- with the copy-button mark the paste counts as an unnamed copy-button paste; with no other mark it is a lead only.
+  (s.HAS_GOOGLE_FONT_SIGNAL AND s.TOOL_SIGNAL_COUNT = 0 AND NOT s.HAS_COPY_BUTTON_SIGNAL) AS SIGNAL_IS_GOOGLE_FONT_ONLY,
   CASE WHEN s.DEST_ITEM_ID IS NULL THEN 'context only: not a task field'
        WHEN s.FIELD_APP_FILLED OR s.FIELD_PURPOSE = 'ai_output' THEN 'sanctioned: app-filled or AI-output field'
        WHEN s.RULE_STATE = 'allowed' THEN 'sanctioned: AI allowed in this field'
@@ -256,26 +263,29 @@ CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.EVIDENCE AS
 WITH ai_page AS (SELECT PROJECT_ID FROM HEX_DATA.__WORKER_INVESTIGATION.TEMPLATE_FIELDS WHERE APP_FILLED_REASONS ILIKE '%model-output%' GROUP BY PROJECT_ID),
 marks AS (
   SELECT s.EUID, 'ai_use' AS CATEGORY,
-    CASE WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 3 WHEN s.SIGNAL_NAMES_A_TOOL THEN 1 WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 3 ELSE 2 END AS TIER,
-    CASE WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN IFF(s.SIGNAL_NAMES_A_TOOL, 'Pasted from ' || s.PLATFORM, 'AI copy-button mark') || ', but a small part of the field'
+    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 3 WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 3 WHEN s.SIGNAL_NAMES_A_TOOL THEN 1 WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 3 ELSE 2 END AS TIER,
+    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 'Google font mark only (Gemini, or a file opened in Google Drive)'
+         WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN IFF(s.SIGNAL_NAMES_A_TOOL, 'Pasted from ' || s.PLATFORM, 'AI copy-button mark') || ', but a small part of the field'
          WHEN s.SIGNAL_NAMES_A_TOOL THEN 'Pasted from ' || s.PLATFORM
          WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 'AI copy-button mark, but this task has its own AI assistant'
          ELSE 'Pasted with an AI assistant''s copy button (tool not named)' END AS TIER_LABEL,
     'paste_mark' AS KIND, s.PROJECT_ID, s.PROJECT_NAME, s.TASK_ID, s.TASK_RESPONSE_ID, s.FIELD_LABEL, s.EVENT_TIME AS EVENT_AT, s.TEXT_300 AS QUOTE,
-    CASE WHEN s.SIGNAL_NAMES_A_TOOL THEN 'The platform''s paste log marks this paste as copied from ' || s.PLATFORM || '.'
+    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 'The platform''s paste log marks this paste with the Google Sans Text font only. Gemini leaves that mark, and so do files opened in Google Drive, so it does not show where the text came from.'
+         WHEN s.SIGNAL_NAMES_A_TOOL THEN 'The platform''s paste log marks this paste as copied from ' || s.PLATFORM || '.'
          ELSE 'The platform''s paste log marks this paste as copied out of an AI assistant with its copy button; which assistant is not identified.' END
       || ' Field "' || s.FIELD_LABEL || '": ' || IFF(s.RULE_STATE = 'disallowed_explicit', 'the project text forbids AI for this field.', 'no text allows AI for this field, so the default (disallowed) applies.')
-      || IFF(NOT s.SIGNAL_NAMES_A_TOOL AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), ' The task has its own AI assistant on the page, whose copy button may leave the same mark: check where the text came from.', '')
+      || IFF(NOT s.SIGNAL_NAMES_A_TOOL AND NOT COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), ' The task has its own AI assistant on the page, whose copy button may leave the same mark: check where the text came from.', '')
       || IFF((COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN), ' The pasted text is under a fifth of the submitted field, so it may be a quotation inside the worker''s own writing: it is not counted as a hit.', '')
       || IFF(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, ' The rule text changed after this was submitted; the rule in force at submission was used.', '') AS WHY,
     s.RULE_STATE, s.RULE_BASIS, s.SIGNAL AS DETAIL, s.TEXT_LENGTH, s.EVENT_INDEX, s.DEST_ITEM_ID AS ITEM_ID, f.ROOT_LEN AS FIELD_LENGTH, COALESCE(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, FALSE) AS RULE_TEXT_CHANGED, s.TEXT_LENGTH::FLOAT AS WEIGHT,
-    CASE WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 'evidence.paste_mark.label.small_part'
+    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 'evidence.paste_mark.label.google_font'
+         WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 'evidence.paste_mark.label.small_part'
          WHEN s.SIGNAL_NAMES_A_TOOL THEN 'evidence.paste_mark.label.named'
          WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 'evidence.paste_mark.label.own_assistant'
          ELSE 'evidence.paste_mark.label.unnamed' END AS LABEL_KEY,
-    'evidence.paste_mark.why' AS TEXT_KEY, NULL::VARCHAR AS QUOTE_KEY,
+    IFF(COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE), 'evidence.paste_mark.why.google_font', 'evidence.paste_mark.why') AS TEXT_KEY, NULL::VARCHAR AS QUOTE_KEY,
     OBJECT_CONSTRUCT('platform', s.PLATFORM, 'named', COALESCE(s.SIGNAL_NAMES_A_TOOL, FALSE), 'field', s.FIELD_LABEL, 'why_more', ARRAY_CONSTRUCT_COMPACT(IFF(s.RULE_STATE = 'disallowed_explicit', 'evidence.field_rule.explicit', 'evidence.field_rule.default'),
-      IFF(NOT s.SIGNAL_NAMES_A_TOOL AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), 'evidence.paste_mark.why.own_assistant', NULL),
+      IFF(NOT s.SIGNAL_NAMES_A_TOOL AND NOT COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), 'evidence.paste_mark.why.own_assistant', NULL),
       IFF((COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN), 'evidence.paste_mark.why.small_part', NULL),
       IFF(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, 'evidence.rule_text_changed', NULL))) AS TEXT_ARGS
   FROM HEX_DATA.__WORKER_INVESTIGATION.PASTE_SIGNAL_EVENTS s LEFT JOIN ai_page ap ON ap.PROJECT_ID = s.PROJECT_ID

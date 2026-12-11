@@ -1,5 +1,5 @@
-# The list: a summary line, then one block per worker on the page: identity, chips, key numbers, prior verdicts, the analysis ("Disallowed AI use" open, the other sections collapsed) and the
-# detector score by project (collapsed). Everything is drawn by this one cell from the queries above, which each read all the page's workers at once.
+# The list: a summary line, then one block per worker on the page: identity, chips, key numbers, prior verdicts, the detector score by project (collapsed) and the
+# analysis ("Disallowed AI use" open, the other sections collapsed). Everything is drawn by this one cell from the queries above, which each read all the page's workers at once.
 # Red flags only, as in the one-worker app. Chips for linked accounts, referrals and IP lookups are not shown here (they need a query per worker); open the worker.
 import pandas as pd
 from html import escape
@@ -63,6 +63,10 @@ def _sw_summary(evidence, scope, g, e, ratios, admin, ident):
         html = html.replace('"%s"' % token, '"%s-%s"' % (token, euid))
     return '<div style="margin-top:10px">%s</div>' % html
 
+def _sw_gap(html):
+    """A section with the same 12 px below it as the other sections (the project section has no bottom margin of its own)."""
+    return ('<div style="margin-bottom:12px">%s</div>' % html) if html else ''
+
 _SW_STATE_COLOR = {'analyzed': '#9ca3af', 'running': '#93c5fd', 'queued': '#93c5fd', 'failed': '#f87171', 'none': '#facc15'}
 
 def _sw_worker(row):
@@ -88,11 +92,11 @@ def _sw_worker(row):
              sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams')),
              _sw_summary(evidence, None if in_progress else e('scope'), g, e, ratios, admin, ident),
              '<div style="height:10px"></div>',
-             sw_hits(g('ai_scores'), g('project_scores'), g('activity')),
+             sw_hits(g('ai_scores'), g('activity')),
              sw_prior_verdicts(ev, g('teams')),
+             _sw_gap(sw_project_panel(g('project_scores'))),
              sw_verdict_card(evidence, None if in_progress else e('scope'), e('style'), e('dd_tasks')),
-             sw_project_panel(g('project_scores')),
-             '<div style="height:12px"></div>', _sw_recent(g('recent_work'), g('recent_time'), euid)]
+             _sw_recent(g('recent_work'), g('recent_time'), euid)]
     return ('<div style="border:1px solid #4b5563;border-radius:10px;padding:14px;margin-bottom:26px;background:#111827">%s</div>' % ''.join(p or '' for p in parts)), state
 
 _sw_cards = [_sw_worker(r) for r in sw_page_rows]

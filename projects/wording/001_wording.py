@@ -623,9 +623,6 @@ WI_WORDING = {
 
     # --- key numbers ---
     "bulk.hits.scored": "Responses scored",
-    "bulk.hits.projects": "<b>{n} {n|project|projects}</b> with 50% or more flagged responses: {names}{more? and {more} more}",
-    "bulk.hits.first3": "<b>First 3 of 3 flagged</b> on {n} {n|project|projects}: {names}{more? and {more} more}",
-    "bulk.hits.project": "{name} ({flagged} of {scored})",
 }
 
 

@@ -18,6 +18,7 @@
 
 - [x] Datadog typing test: list the projects whose recordings are masked.
 - [ ] Datadog typing test: find why recordings with unmasked input records count zero keystrokes.
+- [ ] Many-worker app: read `task_responses` once per page instead of in eight queries.
 - [x] Datadog recordings card: call out a recording with only some fields masked.
 
 ## Later

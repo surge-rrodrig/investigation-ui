@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a26594-bf53-7356-bc91-fc303bab3df9 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a265f3-64d2-749c-a821-01704b074058 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -38,7 +38,7 @@ cells:
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "6"
+        version: "12"
   - cellType: SQL
     cellId: d8f68637-1ade-46da-ad5a-a0cb9aae026d # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Top 10 workers by AI-detection average

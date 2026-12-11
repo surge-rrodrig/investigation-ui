@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a265ad-6ee6-7078-a4e4-9312fa15d1b3 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a265f3-9ba1-74ab-82f0-daedffc40323 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a2602e-745d-716e-826f-455d365939f1 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Suspicious Workers Investigation
@@ -38,7 +38,7 @@ cells:
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "6"
+        version: "12"
   - cellType: INPUT
     cellId: cbb9d336-0e89-5ce0-8cbd-1f236513b7c9 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Worker IDs (EUIDs or user IDs, separated by spaces, commas or new lines). To get back to the default list, clear the IDs and click "Refresh"
@@ -2798,14 +2798,14 @@ cells:
                                        ident, g('activity'), e('owners'), e('dd_worker'), e('dd_replay'))
             if not html:
                 return ''
-        def _sw_gap(html):
-            """A section with the same 12 px below it as the other sections (the project section has no bottom margin of its own)."""
-            return ('<div style="margin-bottom:12px">%s</div>' % html) if html else ''
-
             euid = str(ident.iloc[0]['euid'])
             for token in ('es-copy', 'es-b-md', 'es-b-txt', 'es-msg', 'es-t-md', 'es-t-txt', 'es-fb'):
                 html = html.replace('"%s"' % token, '"%s-%s"' % (token, euid))
             return '<div style="margin-top:10px">%s</div>' % html
+
+        def _sw_gap(html):
+            """A section with the same 12 px below it as the other sections (the project section has no bottom margin of its own)."""
+            return ('<div style="margin-bottom:12px">%s</div>' % html) if html else ''
 
         _SW_STATE_COLOR = {'analyzed': '#9ca3af', 'running': '#93c5fd', 'queued': '#93c5fd', 'failed': '#f87171', 'none': '#facc15'}
 
@@ -2829,12 +2829,12 @@ cells:
             evidence = e('evidence')
             in_progress = state == 'running' and (evidence is None or not len(evidence))
             parts = [sw_header(ident), meta,
-                     _sw_gap(sw_project_panel(g('project_scores'))),
                      sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams')),
                      _sw_summary(evidence, None if in_progress else e('scope'), g, e, ratios, admin, ident),
                      '<div style="height:10px"></div>',
                      sw_hits(g('ai_scores'), g('activity')),
                      sw_prior_verdicts(ev, g('teams')),
+                     _sw_gap(sw_project_panel(g('project_scores'))),
                      sw_verdict_card(evidence, None if in_progress else e('scope'), e('style'), e('dd_tasks')),
                      _sw_recent(g('recent_work'), g('recent_time'), euid)]
             return ('<div style="border:1px solid #4b5563;border-radius:10px;padding:14px;margin-bottom:26px;background:#111827">%s</div>' % ''.join(p or '' for p in parts)), state
@@ -2868,7 +2868,7 @@ appLayout:
     - TABLE_OF_CONTENTS
   fullWidth: false
   tabs:
-    - tabId: 23329882-3a56-4e67-9b27-59e4d75cf141
+    - tabId: f16586a0-be79-46b3-bf8a-057c52c79b39
       name: Overview
       rows:
         - columns:

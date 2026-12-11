@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a26591-1b96-76de-8e2b-6bf510ea66ee # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a265f3-73ef-71b8-b382-bcc7f99d88bf # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: Every text the Worker Investigation and Suspicious Workers Investigation apps show (WI_WORDING, wi_t, wi_tk). Edit here, publish, then update the component in both apps.
   projectId: 01a26576-6b39-7129-8f0f-33f286b28bb8 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: "Worker Investigation: Wording"

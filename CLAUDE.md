@@ -30,4 +30,5 @@ Read `TODO.md` first: it holds every open decision and all unbuilt work. Hex mec
 - Nothing written into Hex (cell comments, labels, descriptions) may mention this repo: no file or folder paths, script names or local tooling. A comment in a cell describes the cell, not how it was produced.
 - Never print, log or store the value of `SURGE_LLM_TOKEN`, `DATADOG_TOKEN`, `HEX_RUN_TOKEN` or any other key.
 - Report the estimated spend before any model inference.
+- Commits are atomic and use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, with a scope such as `feat(suspicious):` where it helps): one concern per commit, never a mixed bag.
 - No running log of work done. Keep `TODO.md` current instead. It is a checklist of work still to do (`- [ ] …`, one short line each, a detail line beneath only when needed) and nothing else: no documentation of what was built, no history, no dates of past work. Add anything left open. When an item is done or decided, check it (`- [x]`); do not delete it.

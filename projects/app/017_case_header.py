@@ -14,6 +14,23 @@ def _v(df, col):
     x = df.iloc[0][col]
     return None if pd.isna(x) else x
 
+def wi_paste_share(paste_signals, evidence, scope):
+    """How much of the worker's work carries AI paste marks: (share, n, analyzed). Once the worker is analyzed: the tasks with a paste hit (tier 1 or 2 of the analysis,
+    so a paste into a field the worker must write) out of the n tasks with written text in the review window. Before that: the responses with any paste signal out of the
+    n responses of the last 6 months (cell "Paste signals"), which also counts pastes into fields where AI is allowed and marks that name no tool."""
+    try:
+        sc = scope.iloc[0] if scope is not None and len(scope) else None
+        if sc is not None and pd.notna(sc['tasks']) and int(sc['tasks']) > 0:
+            den = int(sc['tasks_with_text']) if pd.notna(sc['tasks_with_text']) else 0
+            hits = 0
+            if evidence is not None and len(evidence):
+                hits = int(evidence[(evidence['kind'] == 'paste_mark') & (evidence['tier'] <= 2)]['task_id'].nunique())
+            return (min(1.0, hits / den) if den else None), float(den), True
+    except Exception:
+        pass
+    r, n = _v(paste_signals, 'paste_ratio'), _v(paste_signals, 'responses_with_key')
+    return (None if r is None else float(r)), (None if n is None else float(n)), False
+
 def _ago(ts):
     if ts is None:
         return ""

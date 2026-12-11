@@ -108,12 +108,11 @@ def _vc_hint(r):
     if k == 'paste_mark':
         _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part label with its named value
         _named = (_lk == 'evidence.paste_mark.label.named' or (_lk == 'evidence.paste_mark.label.small_part' and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
-        if not _named:      # the copy-button mark that names no tool [14, 5]
-            return wi_t('verdict.hint.translation_mark', label=lab)
-        _quote = wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
-        if 'Google Sans' in str(r.get('detail') or ''):      # [15]
-            return wi_t('verdict.hint.google_font', label=lab)
-        return _quote
+        if not _named:
+            if 'Google Sans' in str(r.get('detail') or ''):      # the Google font names no tool: files opened in Google Drive leave it too [15]
+                return wi_t('verdict.hint.google_font', label=lab)
+            return wi_t('verdict.hint.translation_mark', label=lab)      # the copy-button mark that names no tool [14, 5]
+        return wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
     return {'artifact': wi_t('verdict.hint.artifact', label=lab),      # [8]
             'copy_then_paste': wi_t('verdict.hint.copy_then_paste', label=lab),      # [1, 2]
             'paste_burst': wi_t('verdict.hint.paste_burst', label=lab),      # [2, 16]

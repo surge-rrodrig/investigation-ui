@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a265f3-64d2-749c-a821-01704b074058 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a26705-a75b-7095-814d-c3e36e6d088b # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -33,12 +33,12 @@ sharedAssets:
   externalFileIntegrations: []
 cells:
   - cellType: COMPONENT_IMPORT
-    cellId: b95eeca7-3ed0-4f1d-a9c8-d44251708f86 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellId: f4853615-c32d-4bce-830c-19d723fe1df5 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Wording"
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "12"
+        version: "16"
   - cellType: SQL
     cellId: d8f68637-1ade-46da-ad5a-a0cb9aae026d # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Top 10 workers by AI-detection average
@@ -468,6 +468,23 @@ cells:
                 return None
             x = df.iloc[0][col]
             return None if pd.isna(x) else x
+
+        def wi_paste_share(paste_signals, evidence, scope):
+            """How much of the worker's work carries AI paste marks: (share, n, analyzed). Once the worker is analyzed: the tasks with a paste hit (tier 1 or 2 of the analysis,
+            so a paste into a field the worker must write) out of the n tasks with written text in the review window. Before that: the responses with any paste signal out of the
+            n responses of the last 6 months (cell "Paste signals"), which also counts pastes into fields where AI is allowed and marks that name no tool."""
+            try:
+                sc = scope.iloc[0] if scope is not None and len(scope) else None
+                if sc is not None and pd.notna(sc['tasks']) and int(sc['tasks']) > 0:
+                    den = int(sc['tasks_with_text']) if pd.notna(sc['tasks_with_text']) else 0
+                    hits = 0
+                    if evidence is not None and len(evidence):
+                        hits = int(evidence[(evidence['kind'] == 'paste_mark') & (evidence['tier'] <= 2)]['task_id'].nunique())
+                    return (min(1.0, hits / den) if den else None), float(den), True
+            except Exception:
+                pass
+            r, n = _v(paste_signals, 'paste_ratio'), _v(paste_signals, 'responses_with_key')
+            return (None if r is None else float(r)), (None if n is None else float(n)), False
 
         def _ago(ts):
             if ts is None:
@@ -1359,12 +1376,11 @@ cells:
             if k == 'paste_mark':
                 _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part label with its named value
                 _named = (_lk == 'evidence.paste_mark.label.named' or (_lk == 'evidence.paste_mark.label.small_part' and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
-                if not _named:      # the copy-button mark that names no tool [14, 5]
-                    return wi_t('verdict.hint.translation_mark', label=lab)
-                _quote = wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
-                if 'Google Sans' in str(r.get('detail') or ''):      # [15]
-                    return wi_t('verdict.hint.google_font', label=lab)
-                return _quote
+                if not _named:
+                    if 'Google Sans' in str(r.get('detail') or ''):      # the Google font names no tool: files opened in Google Drive leave it too [15]
+                        return wi_t('verdict.hint.google_font', label=lab)
+                    return wi_t('verdict.hint.translation_mark', label=lab)      # the copy-button mark that names no tool [14, 5]
+                return wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
             return {'artifact': wi_t('verdict.hint.artifact', label=lab),      # [8]
                     'copy_then_paste': wi_t('verdict.hint.copy_then_paste', label=lab),      # [1, 2]
                     'paste_burst': wi_t('verdict.hint.paste_burst', label=lab),      # [2, 16]
@@ -3574,7 +3590,8 @@ cells:
         ru = _n(untrusted_input, "untrusted_ratio")
         exceeds = _n(untrusted_input, "untrusted_exceeds_total") or 0
         pg, pg_n = _n(ai_scores, "avg_pangram"), _n(ai_scores, "n_pangram")
-        rp, rp_n, rp_pos = _n(paste_signals, "paste_ratio"), _n(paste_signals, "responses_with_key"), _n(paste_signals, "responses_with_paste")
+        # Paste line: the paste hits of the analysis once the worker is analyzed, else every paste signal of the last 6 months (see wi_paste_share in "Case header").
+        rp, rp_n, rp_analyzed = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)
 
         card = "background:#1f2937;border:1px solid #374151;border-radius:8px;padding:14px 18px;flex:1;min-width:240px;font-family:sans-serif;color:#f9fafb"
         big = "font-size:26px;font-weight:700;color:#f9fafb"
@@ -3595,7 +3612,7 @@ cells:
         <div><div style="{sub}">{wi_t('tiles.scored')}</div><div style="{big}">{wi_t('header.na') if not n_resp else f"{n_resp:,.0f}"} <span style="font-size:13px;font-weight:400;color:#9ca3af">{wi_t('tiles.of', n=f"{n_sub:,.0f}" if n_sub else wi_t('header.na'))}</span></div></div>
         <div title="{wi_t('tiles.above3.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.above3')}</div><div style="{big};color:{_tone(n3 / cnt if cnt else None, 0.25, 0.5)}">{wi_t('header.na') if not cnt else f"{n3 / cnt:.0%}"}</div></div></div>
         <div style="margin-top:12px;padding-top:10px;border-top:1px solid #374151">
-        <div style="font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.paste')}</span> <b>{wi_t('header.na') if rp is None else f"{rp:.0%}"}</b>
+        <div style="font-size:13px;color:#f9fafb"><span title="{wi_t('tiles.paste.tip', analyzed=rp_analyzed)}" style="color:#9ca3af;cursor:help">{wi_t('tiles.paste.hits' if rp_analyzed else 'tiles.paste')}</span> <b>{wi_t('header.na') if rp is None else f"{rp:.0%}"}</b>
         <span style="color:#9ca3af">{"" if rp is None else wi_t('tiles.n', n=rp_n)}</span>{_tl_caps}</div>
         <div style="margin-top:6px;font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.untrusted')}</span> <b style="color:{_tone(ru, 0.25, 0.5)}">{wi_t('header.na') if ru is None else f"{ru:.1%}"}</b></div>
         <div title="{wi_t('tiles.pangram.tip')}" style="margin-top:6px;font-size:13px;color:#f9fafb;cursor:help"><span style="color:#9ca3af">{wi_t('tiles.pangram')}</span> {'<span style="color:#9ca3af">' + wi_t('tiles.pangram.none') + '</span>' if not pg_n or pg is None else f"<b>{pg:.2f}</b> <span style='color:#9ca3af'>{wi_t('tiles.n', n=pg_n)}</span>"}</div>
@@ -4277,7 +4294,8 @@ cells:
 
         ratio_u = _v(untrusted_input, "untrusted_ratio")
         z = _v(case_summary, "ai_detection_z")
-        ratio_p = _v(paste_signals, "paste_ratio")
+        _ratio_p_share = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
+        ratio_p, _ratio_p_analyzed = _ratio_p_share[0], _ratio_p_share[2]
 
         chips = []
         # Red chips first, then yellow, then green (Ruben, 2026-12-09); within a color, the order below.
@@ -4293,8 +4311,9 @@ cells:
         if ai_z is not None and ai_z > 3: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
         elif ai_z is not None and ai_z >= 2.1: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
         if ratio_p is not None:
-            if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED))
-            elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL))
+            _ratio_p_tip = wi_t("chips.paste_signals.tip", analyzed=_ratio_p_analyzed, pct=round(100 * ratio_p))
+            if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
+            elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
 
         # Platform detector flags (all time, read live): a chip each when the autotyper or AI-agent detector ever fired.
         for _pf_col in ("autotyper", "ai_agent"):
@@ -4526,9 +4545,9 @@ cells:
                 _es_psn, _es_psr = _es_names([(r['project_name'] or r['project_id'], wi_t('summary.ai.n_of_m', flagged=int(r['flagged']), scored=int(r['scored']))) for _, r in _es_psh.iterrows()])
                 _es_t += ' ' + wi_t('summary.ai.projects_flagged', p=len(_es_psh), names=_es_psn, rest=_es_psr)
             _es_ai.append((_es_t, []))
-        _es_rp, _es_rpn = _es_num(paste_signals, 'paste_ratio'), _es_num(paste_signals, 'responses_with_key')
+        _es_rp, _es_rpn, _es_rpa = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
         if _es_rp is not None and _es_rp >= 0.5:
-            _es_ai.append((wi_t('summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
+            _es_ai.append((wi_t('summary.ai.paste_hits' if _es_rpa else 'summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
         _es_ru = _es_num(untrusted_input, 'untrusted_ratio')
         if _es_ru is not None and _es_ru >= 0.5:
             _es_ai.append((wi_t('summary.ai.untrusted', pct=round(100 * _es_ru)), []))

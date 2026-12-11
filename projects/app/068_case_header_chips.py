@@ -10,7 +10,8 @@ from IPython.display import HTML, display
 
 ratio_u = _v(untrusted_input, "untrusted_ratio")
 z = _v(case_summary, "ai_detection_z")
-ratio_p = _v(paste_signals, "paste_ratio")
+_ratio_p_share = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
+ratio_p, _ratio_p_analyzed = _ratio_p_share[0], _ratio_p_share[2]
 
 chips = []
 # Red chips first, then yellow, then green (Ruben, 2026-12-09); within a color, the order below.
@@ -26,8 +27,9 @@ ai_z = _v(ai_scores, "z_avg")
 if ai_z is not None and ai_z > 3: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
 elif ai_z is not None and ai_z >= 2.1: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
 if ratio_p is not None:
-    if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED))
-    elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL))
+    _ratio_p_tip = wi_t("chips.paste_signals.tip", analyzed=_ratio_p_analyzed, pct=round(100 * ratio_p))
+    if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
+    elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
 
 # Platform detector flags (all time, read live): a chip each when the autotyper or AI-agent detector ever fired.
 for _pf_col in ("autotyper", "ai_agent"):

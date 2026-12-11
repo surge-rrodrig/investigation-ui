@@ -168,9 +168,9 @@ if (_es_z is not None and _es_z > 3) or (_es_share3 is not None and _es_share3 >
         _es_psn, _es_psr = _es_names([(r['project_name'] or r['project_id'], wi_t('summary.ai.n_of_m', flagged=int(r['flagged']), scored=int(r['scored']))) for _, r in _es_psh.iterrows()])
         _es_t += ' ' + wi_t('summary.ai.projects_flagged', p=len(_es_psh), names=_es_psn, rest=_es_psr)
     _es_ai.append((_es_t, []))
-_es_rp, _es_rpn = _es_num(paste_signals, 'paste_ratio'), _es_num(paste_signals, 'responses_with_key')
+_es_rp, _es_rpn, _es_rpa = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
 if _es_rp is not None and _es_rp >= 0.5:
-    _es_ai.append((wi_t('summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
+    _es_ai.append((wi_t('summary.ai.paste_hits' if _es_rpa else 'summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
 _es_ru = _es_num(untrusted_input, 'untrusted_ratio')
 if _es_ru is not None and _es_ru >= 0.5:
     _es_ai.append((wi_t('summary.ai.untrusted', pct=round(100 * _es_ru)), []))

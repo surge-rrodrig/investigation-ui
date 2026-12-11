@@ -23,7 +23,8 @@ earned, pending = _n(earnings_summary, "earned_usd") or 0, _n(earnings_summary, 
 ru = _n(untrusted_input, "untrusted_ratio")
 exceeds = _n(untrusted_input, "untrusted_exceeds_total") or 0
 pg, pg_n = _n(ai_scores, "avg_pangram"), _n(ai_scores, "n_pangram")
-rp, rp_n, rp_pos = _n(paste_signals, "paste_ratio"), _n(paste_signals, "responses_with_key"), _n(paste_signals, "responses_with_paste")
+# Paste line: the paste hits of the analysis once the worker is analyzed, else every paste signal of the last 6 months (see wi_paste_share in "Case header").
+rp, rp_n, rp_analyzed = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)
 
 card = "background:#1f2937;border:1px solid #374151;border-radius:8px;padding:14px 18px;flex:1;min-width:240px;font-family:sans-serif;color:#f9fafb"
 big = "font-size:26px;font-weight:700;color:#f9fafb"
@@ -44,7 +45,7 @@ ai_card = f'''<div style="{card}"><div style="{sub}">{wi_t('tiles.ai.title')}</d
 <div><div style="{sub}">{wi_t('tiles.scored')}</div><div style="{big}">{wi_t('header.na') if not n_resp else f"{n_resp:,.0f}"} <span style="font-size:13px;font-weight:400;color:#9ca3af">{wi_t('tiles.of', n=f"{n_sub:,.0f}" if n_sub else wi_t('header.na'))}</span></div></div>
 <div title="{wi_t('tiles.above3.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.above3')}</div><div style="{big};color:{_tone(n3 / cnt if cnt else None, 0.25, 0.5)}">{wi_t('header.na') if not cnt else f"{n3 / cnt:.0%}"}</div></div></div>
 <div style="margin-top:12px;padding-top:10px;border-top:1px solid #374151">
-<div style="font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.paste')}</span> <b>{wi_t('header.na') if rp is None else f"{rp:.0%}"}</b>
+<div style="font-size:13px;color:#f9fafb"><span title="{wi_t('tiles.paste.tip', analyzed=rp_analyzed)}" style="color:#9ca3af;cursor:help">{wi_t('tiles.paste.hits' if rp_analyzed else 'tiles.paste')}</span> <b>{wi_t('header.na') if rp is None else f"{rp:.0%}"}</b>
 <span style="color:#9ca3af">{"" if rp is None else wi_t('tiles.n', n=rp_n)}</span>{_tl_caps}</div>
 <div style="margin-top:6px;font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.untrusted')}</span> <b style="color:{_tone(ru, 0.25, 0.5)}">{wi_t('header.na') if ru is None else f"{ru:.1%}"}</b></div>
 <div title="{wi_t('tiles.pangram.tip')}" style="margin-top:6px;font-size:13px;color:#f9fafb;cursor:help"><span style="color:#9ca3af">{wi_t('tiles.pangram')}</span> {'<span style="color:#9ca3af">' + wi_t('tiles.pangram.none') + '</span>' if not pg_n or pg is None else f"<b>{pg:.2f}</b> <span style='color:#9ca3af'>{wi_t('tiles.n', n=pg_n)}</span>"}</div>

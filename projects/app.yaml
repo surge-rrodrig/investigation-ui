@@ -1521,11 +1521,6 @@ cells:
             if 'log_limit_hits' in _vc_sc.index and _vc_int(_vc_sc['log_limit_hits']) > 0:
                 _vc_html.append('<div style="font-family:sans-serif;font-size:12px;color:#9ca3af;margin-bottom:6px">%s</div>'
                                 % wi_t('verdict.log_limit', n=_vc_int(_vc_sc['log_limit_hits'])))
-            # The paste log keeps at most 5,000 characters of a paste: a length at the limit is a lower bound.
-            _vc_cap = int(((_vc_ev['kind'].isin(['paste_mark', 'artifact'])) & (pd.to_numeric(_vc_ev['text_length'], errors='coerce') >= 5000)).sum()) if len(_vc_ev) else 0
-            if _vc_cap:
-                _vc_html.append('<div style="font-family:sans-serif;font-size:12px;color:#9ca3af;margin-bottom:6px">%s</div>'
-                                % wi_t('verdict.char_limit', n=_vc_cap))
             if len(_vc_ev) and 'rule_text_changed' in _vc_ev.columns and bool(_vc_ev['rule_text_changed'].fillna(False).astype(bool).any()):
                 _vc_html.append('<div style="font-family:sans-serif;font-size:12px;color:#9ca3af">%s</div>' % wi_t('verdict.rule_text_changed'))
         display(HTML(''.join(_vc_html)))

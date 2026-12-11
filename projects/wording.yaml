@@ -334,7 +334,6 @@ cells:
             "verdict.unchecked.line": "{pre} on {np:,} {np|project|projects} ({nr:,} {nr|response|responses}): {plist}. {why}{syn}",
             "verdict.unchecked.livecompare": "LiveCompare: read the conversations on the synthetic project",
             "verdict.log_limit": "{n:,} {n|response|responses} reached the paste log's 500-event limit; pastes after that point were not recorded.",
-            "verdict.char_limit": "{n:,} {n|paste|pastes} reached the paste log's 5,000-character limit; {n|its|their} real length may be longer.",
             "verdict.rule_text_changed": "The rule text of a project may have changed after a response was submitted; the rule in force at submission was used.",
 
             # --- Evidence lines (verdict card and evidence summary) ---

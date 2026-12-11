@@ -57,7 +57,8 @@ cards_header = (
     + as_function('p = worker_identity\n' + hdr_rest, 'sw_header', ['worker_identity'], [('display(HTML(html))', 'return html')],
                   "Identity strip of one worker: name, EUID, status, cohort and country.") + '\n\n'
     + as_function(A['Case header: chips']['config']['source'], 'sw_chips',
-                  ['untrusted_input', 'case_summary', 'paste_signals', 'ai_scores', 'platform_flags', 'ai_agent_inputs', 'linked_accounts', 'referrals', 'worker_ips', 'admin_actions', 'suspicious_teams'],
+                  ['untrusted_input', 'case_summary', 'paste_signals', 'ai_scores', 'platform_flags', 'ai_agent_inputs', 'linked_accounts', 'referrals', 'worker_ips', 'admin_actions', 'suspicious_teams',
+                   'wi_verdict_evidence', 'wi_verdict_scope'],
                   [('display(HTML(\'<div style="font-family:sans-serif;padding:0 2px">%s</div>\' % "".join(chips)))', 'return \'<div style="font-family:sans-serif;padding:0 2px">%s</div>\' % "".join(chips)')],
                   "The chips of one worker, red first."))
 

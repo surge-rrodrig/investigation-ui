@@ -13,6 +13,23 @@ def _v(df, col):
     x = df.iloc[0][col]
     return None if pd.isna(x) else x
 
+def wi_paste_share(paste_signals, evidence, scope):
+    """How much of the worker's work carries AI paste marks: (share, n, analyzed). Once the worker is analyzed: the tasks with a paste hit (tier 1 or 2 of the analysis,
+    so a paste into a field the worker must write) out of the n tasks with written text in the review window. Before that: the responses with any paste signal out of the
+    n responses of the last 6 months (cell "Paste signals"), which also counts pastes into fields where AI is allowed and marks that name no tool."""
+    try:
+        sc = scope.iloc[0] if scope is not None and len(scope) else None
+        if sc is not None and pd.notna(sc['tasks']) and int(sc['tasks']) > 0:
+            den = int(sc['tasks_with_text']) if pd.notna(sc['tasks_with_text']) else 0
+            hits = 0
+            if evidence is not None and len(evidence):
+                hits = int(evidence[(evidence['kind'] == 'paste_mark') & (evidence['tier'] <= 2)]['task_id'].nunique())
+            return (min(1.0, hits / den) if den else None), float(den), True
+    except Exception:
+        pass
+    r, n = _v(paste_signals, 'paste_ratio'), _v(paste_signals, 'responses_with_key')
+    return (None if r is None else float(r)), (None if n is None else float(n)), False
+
 def _ago(ts):
     if ts is None:
         return ""
@@ -87,11 +104,12 @@ def sw_header(worker_identity):
     return html
 
 
-def sw_chips(untrusted_input, case_summary, paste_signals, ai_scores, platform_flags, ai_agent_inputs, linked_accounts, referrals, worker_ips, admin_actions, suspicious_teams):
+def sw_chips(untrusted_input, case_summary, paste_signals, ai_scores, platform_flags, ai_agent_inputs, linked_accounts, referrals, worker_ips, admin_actions, suspicious_teams, wi_verdict_evidence, wi_verdict_scope):
     """The chips of one worker, red first."""
     ratio_u = _v(untrusted_input, "untrusted_ratio")
     z = _v(case_summary, "ai_detection_z")
-    ratio_p = _v(paste_signals, "paste_ratio")
+    _ratio_p_share = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
+    ratio_p, _ratio_p_analyzed = _ratio_p_share[0], _ratio_p_share[2]
 
     chips = []
     # Red chips first, then yellow, then green (Ruben, 2026-12-09); within a color, the order below.
@@ -107,8 +125,9 @@ def sw_chips(untrusted_input, case_summary, paste_signals, ai_scores, platform_f
     if ai_z is not None and ai_z > 3: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
     elif ai_z is not None and ai_z >= 2.1: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
     if ratio_p is not None:
-        if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED))
-        elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL))
+        _ratio_p_tip = wi_t("chips.paste_signals.tip", analyzed=_ratio_p_analyzed, pct=round(100 * ratio_p))
+        if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
+        elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
 
     # Platform detector flags (all time, read live): a chip each when the autotyper or AI-agent detector ever fired.
     for _pf_col in ("autotyper", "ai_agent"):

@@ -1,5 +1,5 @@
 # Cell 1: Worker Investigation: Wording
-# type COMPONENT_IMPORT, cellId 4f4e74b7-c1b0-4f42-8f3a-bee5c07c4477
+# type COMPONENT_IMPORT, cellId f5e04ecb-9c38-4b26-a443-95ac001a3f2f
 component:
   id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-  version: '12'
+  version: '16'

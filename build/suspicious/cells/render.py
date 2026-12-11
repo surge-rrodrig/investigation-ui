@@ -89,7 +89,7 @@ def _sw_worker(row):
     evidence = e('evidence')
     in_progress = state == 'running' and (evidence is None or not len(evidence))
     parts = [sw_header(ident), meta,
-             sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams')),
+             sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams'), evidence, None if in_progress else e('scope')),
              _sw_summary(evidence, None if in_progress else e('scope'), g, e, ratios, admin, ident),
              '<div style="height:10px"></div>',
              sw_hits(g('ai_scores'), g('activity')),

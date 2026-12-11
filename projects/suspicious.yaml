@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a2662d-c5d5-7019-8711-090bb907d765 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a26706-beca-7758-92e2-1aea05939513 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a2602e-745d-716e-826f-455d365939f1 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Suspicious Workers Investigation
@@ -33,12 +33,12 @@ sharedAssets:
   externalFileIntegrations: []
 cells:
   - cellType: COMPONENT_IMPORT
-    cellId: 4f4e74b7-c1b0-4f42-8f3a-bee5c07c4477 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellId: f5e04ecb-9c38-4b26-a443-95ac001a3f2f # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Wording"
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "12"
+        version: "16"
   - cellType: INPUT
     cellId: cbb9d336-0e89-5ce0-8cbd-1f236513b7c9 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Worker IDs (EUIDs or user IDs, separated by spaces, commas or new lines). To get back to the default list, clear the IDs and click "Refresh"
@@ -1564,6 +1564,23 @@ cells:
             x = df.iloc[0][col]
             return None if pd.isna(x) else x
 
+        def wi_paste_share(paste_signals, evidence, scope):
+            """How much of the worker's work carries AI paste marks: (share, n, analyzed). Once the worker is analyzed: the tasks with a paste hit (tier 1 or 2 of the analysis,
+            so a paste into a field the worker must write) out of the n tasks with written text in the review window. Before that: the responses with any paste signal out of the
+            n responses of the last 6 months (cell "Paste signals"), which also counts pastes into fields where AI is allowed and marks that name no tool."""
+            try:
+                sc = scope.iloc[0] if scope is not None and len(scope) else None
+                if sc is not None and pd.notna(sc['tasks']) and int(sc['tasks']) > 0:
+                    den = int(sc['tasks_with_text']) if pd.notna(sc['tasks_with_text']) else 0
+                    hits = 0
+                    if evidence is not None and len(evidence):
+                        hits = int(evidence[(evidence['kind'] == 'paste_mark') & (evidence['tier'] <= 2)]['task_id'].nunique())
+                    return (min(1.0, hits / den) if den else None), float(den), True
+            except Exception:
+                pass
+            r, n = _v(paste_signals, 'paste_ratio'), _v(paste_signals, 'responses_with_key')
+            return (None if r is None else float(r)), (None if n is None else float(n)), False
+
         def _ago(ts):
             if ts is None:
                 return ""
@@ -1638,11 +1655,12 @@ cells:
             return html
 
 
-        def sw_chips(untrusted_input, case_summary, paste_signals, ai_scores, platform_flags, ai_agent_inputs, linked_accounts, referrals, worker_ips, admin_actions, suspicious_teams):
+        def sw_chips(untrusted_input, case_summary, paste_signals, ai_scores, platform_flags, ai_agent_inputs, linked_accounts, referrals, worker_ips, admin_actions, suspicious_teams, wi_verdict_evidence, wi_verdict_scope):
             """The chips of one worker, red first."""
             ratio_u = _v(untrusted_input, "untrusted_ratio")
             z = _v(case_summary, "ai_detection_z")
-            ratio_p = _v(paste_signals, "paste_ratio")
+            _ratio_p_share = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
+            ratio_p, _ratio_p_analyzed = _ratio_p_share[0], _ratio_p_share[2]
 
             chips = []
             # Red chips first, then yellow, then green (Ruben, 2026-12-09); within a color, the order below.
@@ -1658,8 +1676,9 @@ cells:
             if ai_z is not None and ai_z > 3: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
             elif ai_z is not None and ai_z >= 2.1: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
             if ratio_p is not None:
-                if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED))
-                elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL))
+                _ratio_p_tip = wi_t("chips.paste_signals.tip", analyzed=_ratio_p_analyzed, pct=round(100 * ratio_p))
+                if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
+                elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
 
             # Platform detector flags (all time, read live): a chip each when the autotyper or AI-agent detector ever fired.
             for _pf_col in ("autotyper", "ai_agent"):
@@ -1974,12 +1993,11 @@ cells:
                 if k == 'paste_mark':
                     _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part label with its named value
                     _named = (_lk == 'evidence.paste_mark.label.named' or (_lk == 'evidence.paste_mark.label.small_part' and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
-                    if not _named:      # the copy-button mark that names no tool [14, 5]
-                        return wi_t('verdict.hint.translation_mark', label=lab)
-                    _quote = wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
-                    if 'Google Sans' in str(r.get('detail') or ''):      # [15]
-                        return wi_t('verdict.hint.google_font', label=lab)
-                    return _quote
+                    if not _named:
+                        if 'Google Sans' in str(r.get('detail') or ''):      # the Google font names no tool: files opened in Google Drive leave it too [15]
+                            return wi_t('verdict.hint.google_font', label=lab)
+                        return wi_t('verdict.hint.translation_mark', label=lab)      # the copy-button mark that names no tool [14, 5]
+                    return wi_t('verdict.hint.quote_or_allowed', label=lab)      # [8, 10, 9]
                 return {'artifact': wi_t('verdict.hint.artifact', label=lab),      # [8]
                         'copy_then_paste': wi_t('verdict.hint.copy_then_paste', label=lab),      # [1, 2]
                         'paste_burst': wi_t('verdict.hint.paste_burst', label=lab),      # [2, 16]
@@ -2494,9 +2512,9 @@ cells:
                     _es_psn, _es_psr = _es_names([(r['project_name'] or r['project_id'], wi_t('summary.ai.n_of_m', flagged=int(r['flagged']), scored=int(r['scored']))) for _, r in _es_psh.iterrows()])
                     _es_t += ' ' + wi_t('summary.ai.projects_flagged', p=len(_es_psh), names=_es_psn, rest=_es_psr)
                 _es_ai.append((_es_t, []))
-            _es_rp, _es_rpn = _es_num(paste_signals, 'paste_ratio'), _es_num(paste_signals, 'responses_with_key')
+            _es_rp, _es_rpn, _es_rpa = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
             if _es_rp is not None and _es_rp >= 0.5:
-                _es_ai.append((wi_t('summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
+                _es_ai.append((wi_t('summary.ai.paste_hits' if _es_rpa else 'summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
             _es_ru = _es_num(untrusted_input, 'untrusted_ratio')
             if _es_ru is not None and _es_ru >= 0.5:
                 _es_ai.append((wi_t('summary.ai.untrusted', pct=round(100 * _es_ru)), []))
@@ -2829,7 +2847,7 @@ cells:
             evidence = e('evidence')
             in_progress = state == 'running' and (evidence is None or not len(evidence))
             parts = [sw_header(ident), meta,
-                     sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams')),
+                     sw_chips(ratios, None, ratios, g('ai_scores'), g('platform_flags'), g('agent_inputs'), None, None, None, admin, g('teams'), evidence, None if in_progress else e('scope')),
                      _sw_summary(evidence, None if in_progress else e('scope'), g, e, ratios, admin, ident),
                      '<div style="height:10px"></div>',
                      sw_hits(g('ai_scores'), g('activity')),
@@ -2868,7 +2886,7 @@ appLayout:
     - TABLE_OF_CONTENTS
   fullWidth: false
   tabs:
-    - tabId: f16586a0-be79-46b3-bf8a-057c52c79b39
+    - tabId: 595c2b50-a821-49e6-b14f-2d8f96993c96
       name: Overview
       rows:
         - columns:

@@ -7,9 +7,9 @@
 
 ## Verify
 
-- [ ] All 50 hot-list workers have an analysis of 120 days or more.
-- [ ] Overlapping pipeline runs: no worker claimed by two runs, and `next run: started` in the output of a run that left people's requests waiting.
-- [ ] Runs the apps start: no request queued past 5 minutes with `DISPATCHED_AT` set, and no `EVIDENCE_T: keeping rows failed` in a run's output.
+- [x] All 50 hot-list workers have an analysis of 120 days or more.
+- [x] Overlapping pipeline runs: no worker claimed by two runs, and `next run: started` in the output of a run that left people's requests waiting.
+- [x] Runs the apps start: no request queued past 5 minutes with `DISPATCHED_AT` set, and no `EVIDENCE_T: keeping rows failed` in a run's output.
 - [x] Open both published apps and confirm their texts show (they now come from the Wording component).
 - [x] Try Hex's "Update available" button on the Wording component in an app.
 - [x] `user_metrics` type 2: confirm it is paid plus pending, fix the "Earnings summary" comment, and explain the $23,000 gap for `3J46M43DQNAN`.

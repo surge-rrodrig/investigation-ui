@@ -1,0 +1,15 @@
+# Cell 8: Workers per page
+# type INPUT, cellId ac2927b3-b65a-5f93-b9b5-b2ad4eca8b59
+# output sw_page_size
+# app tab: Overview
+inputType: DROPDOWN
+name: sw_page_size
+outputType: DYNAMIC
+options:
+  optional: false
+  valueOptions:
+    columnName: value
+    dfName: sw_page_size_options
+    displayColumnName: label
+    variableName: sw_page_size_options['value']
+defaultValue: 5 per page

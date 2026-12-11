@@ -1,0 +1,12 @@
+# Cell 14: Next page (bottom)
+# type INPUT, cellId 2e0d3078-5307-5014-a483-9c2794d42c7d
+# output sw_next_bottom
+# app tab: Overview
+inputType: BUTTON
+name: sw_next_bottom
+outputType: BOOLEAN
+options:
+  icon: arrow-right
+  intent: none
+  text: Next page
+defaultValue: false

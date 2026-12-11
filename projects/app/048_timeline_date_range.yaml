@@ -1,0 +1,23 @@
+# Cell 48: Timeline date range
+# type INPUT, cellId e14c9ccc-ea2c-4b4e-bec1-7631ae00fb78
+# output date_range
+# app tab: Overview
+inputType: DATE
+name: date_range
+outputType: DATETIME
+options:
+  enableTime: false
+  showRelativeDates: true
+  useDateRange: true
+  enableTimezonePicker: false
+defaultValue:
+- unit: WEEK
+  amount: 1
+  timezone: America/Phoenix
+  operation: AGO
+  displayName: Past week
+- unit: DAY
+  amount: 0
+  timezone: America/Phoenix
+  operation: AGO
+  displayName: today

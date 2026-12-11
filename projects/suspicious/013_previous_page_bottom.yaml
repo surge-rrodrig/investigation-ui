@@ -1,0 +1,12 @@
+# Cell 13: Previous page (bottom)
+# type INPUT, cellId 89ae71a9-601b-5879-b164-ff38d45ab07a
+# output sw_prev_bottom
+# app tab: Overview
+inputType: BUTTON
+name: sw_prev_bottom
+outputType: BOOLEAN
+options:
+  icon: arrow-left
+  intent: none
+  text: Previous page
+defaultValue: false

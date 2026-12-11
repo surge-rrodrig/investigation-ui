@@ -1,0 +1,5 @@
+# Cell 72: Worker Time: No-Sleep Detection
+# type COMPONENT_IMPORT, cellId 1fb009ee-be65-443c-b1de-c318834f983d
+component:
+  id: 01a22e12-59a8-71ec-a8a7-eb3f3d2445ce
+  version: '16'

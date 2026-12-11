@@ -1,0 +1,12 @@
+# Cell 7: Request analysis
+# type INPUT, cellId 991248a7-abcb-4e6c-ad38-949d0c8b71f0
+# output wi_request_button
+# app tab: Overview
+inputType: BUTTON
+name: wi_request_button
+outputType: BOOLEAN
+options:
+  intent: primary
+  icon: play
+  text: Request analysis
+defaultValue: false

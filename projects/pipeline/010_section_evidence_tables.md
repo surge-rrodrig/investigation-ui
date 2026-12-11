@@ -1,0 +1,4 @@
+<!-- Cell 10: Section: evidence tables | type MARKDOWN, cellId a2efb9d3-6176-4938-bdbf-c08bf98a20d9 | app tab: Tab 1 -->
+
+## 2b. The worker's own text, reviews, instruction changes and draft snapshots (per worker, no inference)
+`ROOT_FIELD_TEXT`: each field's root text (the worker's own version, `EDIT_OF_ID` chain walked to the root) next to the current, reviewer-edited text; computed only for responses not yet stored (a reviewer edit creates a new current id). `REVIEW_EVENTS`: reviewer verdicts and rejections and the work_reviews review/detection kinds joined on every version of the chain (platform cancellations excluded). `INSTRUCTION_CHANGES`: instruction or fields-text edits during the worker's span on each project. `DRAFT_GROWTH`: draft-snapshot text growth against logged pastes and typing events.

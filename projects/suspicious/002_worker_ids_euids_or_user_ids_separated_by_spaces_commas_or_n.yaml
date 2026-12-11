@@ -1,0 +1,10 @@
+# Cell 2: Worker IDs (EUIDs or user IDs, separated by spaces, commas or new lines). To get back to the default list, clear the IDs and click "Refresh"
+# type INPUT, cellId cbb9d336-0e89-5ce0-8cbd-1f236513b7c9
+# output sw_ids_text
+# app tab: Overview
+inputType: TEXT_INPUT
+name: sw_ids_text
+outputType: STRING
+options:
+  multiline: true
+defaultValue: ''

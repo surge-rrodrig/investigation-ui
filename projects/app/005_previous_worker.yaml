@@ -1,0 +1,12 @@
+# Cell 5: Previous worker
+# type INPUT, cellId 01466f01-ca4b-4f94-b52f-cfe10c284ff8
+# output nav_prev_btn
+# app tab: Overview
+inputType: BUTTON
+name: nav_prev_btn
+outputType: BOOLEAN
+options:
+  intent: none
+  icon: arrow-left
+  text: Previous
+defaultValue: false

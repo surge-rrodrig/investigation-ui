@@ -1,0 +1,12 @@
+# Cell 7: Refresh
+# type INPUT, cellId 655ca90f-bb61-5996-a34e-24ccb29a7ed6
+# output sw_refresh_btn
+# app tab: Overview
+inputType: BUTTON
+name: sw_refresh_btn
+outputType: BOOLEAN
+options:
+  icon: refresh
+  intent: none
+  text: Refresh
+defaultValue: false

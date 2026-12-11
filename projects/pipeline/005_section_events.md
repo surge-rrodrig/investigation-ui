@@ -1,0 +1,4 @@
+<!-- Cell 5: Section: events | type MARKDOWN, cellId 396f19ff-9f95-4ad8-9367-c8d4f66210e2 | app tab: Tab 1 -->
+
+## 1. Schema, scope, set-aside rows and events (per worker)
+Rebuilt for the workers in `WORKER_EUIDS` only; other workers' rows are kept. `RESP_SCOPE`: statuses 2/5/7 (and 9), `WINDOW_DAYS` on `completed_at`, one row per `task_id`, with `ROOT_RESPONSE_ID` and the version that carries the event log. `SET_ASIDE`: platform copies, delivery copies, synthetic re-imports, admin-phase copies and delivered rows with no completion time, counted per project in `SET_ASIDE_SUMMARY`. `EVENTS`: the copy/paste log of each task, with the 5,000-character cap flagged. **Run order:** Hex may reorder independent cells, so every pipeline step is chained: each Python step reads the previous step's `wi_done_*` variable, and the check cells read the last one.

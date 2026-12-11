@@ -1,0 +1,86 @@
+# Cell 46: Weekly claimed hours chart
+# type EXPLORE, cellId 01a22cad-966b-724d-8257-2426c3a76c0a
+semanticProjectId: null
+dataframe: weekly_work
+colorMappings: {}
+spec:
+  fields:
+  - id: 01a22cad-9669-75b4-8f70-1e158a55a120
+    axis:
+      grid:
+        style: solid
+      ticks: {}
+    title: Week
+    value: week
+    channel: base-axis
+    dataType: DATE
+    seriesId: 01a22cad-9668-763e-9249-4cc7d4f11902
+    fieldType: DIMENSION
+    queryPath: []
+    truncUnit: week
+    displayFormat:
+      format: DATE
+      timezone: IGNORE
+      columnType: DATETIME
+  - id: 01a22cad-9669-75b4-8f70-2043ff650853
+    axis:
+      grid:
+        style: solid
+      ticks: {}
+    title: Claimed hours
+    value: hours
+    channel: cross-axis
+    dataType: FLOAT
+    seriesId: 01a22cad-9668-763e-9249-4cc7d4f11902
+    fieldType: DIMENSION
+    queryPath: []
+    aggregation: Sum
+  details:
+    fields:
+    - value: week
+      dataType: DATE
+      fieldType: DIMENSION
+      queryPath: []
+    - value: hours
+      dataType: FLOAT
+      fieldType: DIMENSION
+      queryPath: []
+    enabled: false
+    showAllBaseTableDetailFields: true
+  viewType: visualization
+  rowTotals: true
+  chartConfig:
+    series:
+    - id: 01a22cad-9668-763e-9249-4cc7d4f11902
+      type: line
+    settings:
+      legend:
+        position: none
+    orientation: vertical
+    seriesGroups:
+    - - 01a22cad-9668-763e-9249-4cc7d4f11902
+  columnTotals: true
+  visualizationType: chart
+displayTableConfig:
+  pageSize: 50
+  height: null
+  hideIcons: false
+  defaultColumnWidth: null
+  hideIndex: false
+  defaultSortColumn: null
+  defaultSortIndexColumn: null
+  defaultSortDirection: ASC
+  conditionalFormatting: null
+  calcs: null
+  filters: null
+  columnProperties: []
+  columnOrdering: null
+  customColumnOrdering: null
+  pinnedColumns: null
+  hiddenColumns: null
+  pinIndexColumns: false
+  showAggregations: false
+  columnAggregations: null
+resultVariables: []
+resultIncludeDetailColumns: false
+height: null

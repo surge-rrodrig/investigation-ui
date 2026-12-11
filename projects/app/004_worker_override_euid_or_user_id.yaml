@@ -1,0 +1,10 @@
+# Cell 4: Worker override (EUID or user ID)
+# type INPUT, cellId c6dc633f-342f-47cd-bd64-9f44637bda17
+# output worker_override
+# app tab: Overview
+inputType: TEXT_INPUT
+name: worker_override
+outputType: STRING
+options:
+  multiline: false
+defaultValue: ''

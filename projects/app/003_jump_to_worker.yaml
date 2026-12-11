@@ -1,0 +1,15 @@
+# Cell 3: Jump to worker
+# type INPUT, cellId 8c0ed13f-5198-4577-90e3-92a1f3b10090
+# output worker_pick
+# app tab: Overview
+inputType: DROPDOWN
+name: worker_pick
+outputType: DYNAMIC
+options:
+  valueOptions:
+    variableName: top_workers['euid']
+    dfName: top_workers
+    columnName: euid
+    displayColumnName: label
+  optional: true
+defaultValue: null

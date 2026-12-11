@@ -1,0 +1,19 @@
+-- Cell 49: Check: signal key figures
+-- type SQL, cellId 9d526edf-eaca-4f05-a5b9-33c4f0e386b9
+-- output dataframe_1796167599193
+
+-- {{ RUN_ID | sqlsafe }}
+-- {{ wi_done_views_b | sqlsafe }}
+-- sig2 {{ RUN_ID | sqlsafe }}
+SELECT 'RESP_SCOPE rows / with log events / responses with timing' AS K, (SELECT COUNT(*) FROM HEX_DATA.__WORKER_INVESTIGATION.RESP_SCOPE)::string AS A, (SELECT COUNT_IF(LOG_EVENTS > 0) FROM HEX_DATA.__WORKER_INVESTIGATION.RESP_SCOPE)::string AS B, (SELECT COUNT(DISTINCT TASK_RESPONSE_ID) FROM HEX_DATA.__WORKER_INVESTIGATION.TIMING)::string AS C
+UNION ALL SELECT 'SIG_PANE_PASTES rows / glyph 258E / glyph kin / wrap flag', COUNT(*)::string, COUNT_IF(HAS_GLYPH_258E)::string, COUNT_IF(HAS_GLYPH_KIN)::string || ' / ' || COUNT_IF(WRAP_FLAG)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_PANE_PASTES
+UNION ALL SELECT 'SIG_PANE_PASTES multi-line / wide(>=140) breaks>0 / longest line max', COUNT_IF(LINES >= 2)::string, COUNT_IF(WIDE_BREAKS > 0)::string, MAX(LONGEST_LINE)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_PANE_PASTES
+UNION ALL SELECT 'SIG_TURNAROUND hits / not own-field copy / distinct responses', COUNT(*)::string, COUNT_IF(NOT SRC_IS_PASTE_TARGET)::string, COUNT(DISTINCT TASK_RESPONSE_ID)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_TURNAROUND
+UNION ALL SELECT 'SIG_ROUNDTRIP hits / distinct responses / polish-rewording-rewrite', COUNT(*)::string, COUNT(DISTINCT TASK_RESPONSE_ID)::string, COUNT_IF(SHAPE = 'polish')::string || '-' || COUNT_IF(SHAPE = 'rewording')::string || '-' || COUNT_IF(SHAPE = 'rewrite')::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_ROUNDTRIP
+UNION ALL SELECT 'SIG_REWRITE field rows / with pairs / total rewrites', COUNT(*)::string, COUNT_IF(PAIRS > 0)::string, SUM(REWRITES)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_REWRITE
+UNION ALL SELECT 'SIG_REWRITE total pairs / max rate / mean pair similarity', SUM(PAIRS)::string, MAX(REWRITE_RATE)::string, ROUND(AVG(MEAN_PAIR_SIMILARITY), 3)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_REWRITE
+UNION ALL SELECT 'TIMING rows / sessions / responses', COUNT(*)::string, COUNT(DISTINCT EDITOR_SESSION_ID)::string, COUNT(DISTINCT TASK_RESPONSE_ID)::string FROM HEX_DATA.__WORKER_INVESTIGATION.TIMING
+UNION ALL SELECT 'SIG_TABAWAY intervals / closed / unclosed', COUNT(*)::string, COUNT_IF(CLOSED)::string, COUNT_IF(NOT CLOSED)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_TABAWAY
+UNION ALL SELECT 'SIG_TABAWAY median s / p90 s / max s (closed)', MEDIAN(AWAY_SECONDS)::string, PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY AWAY_SECONDS)::string, MAX(AWAY_SECONDS)::string FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_TABAWAY WHERE CLOSED
+UNION ALL SELECT 'SIG_TABAWAY intervals with mods in 30s after return / with mods while hidden', COUNT_IF(MODS_30S_AFTER_RETURN > 0)::string, COUNT_IF(MODS_WHILE_HIDDEN > 0)::string, NULL FROM HEX_DATA.__WORKER_INVESTIGATION.SIG_TABAWAY
+UNION ALL SELECT 'TIMELINE rows / log rows / timing rows', COUNT(*)::string, COUNT_IF(SOURCE = 'log')::string, COUNT_IF(SOURCE = 'timing')::string FROM HEX_DATA.__WORKER_INVESTIGATION.TIMELINE

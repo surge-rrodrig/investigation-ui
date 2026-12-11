@@ -1,0 +1,4 @@
+<!-- Cell 26: Section: paste labels | type MARKDOWN, cellId e563dc78-b945-4798-9c3a-56a55704e851 | app tab: Tab 1 -->
+
+## 4b. Nomination: labels relative to the field's purpose (Jev, cached)
+One proxy call per distinct (text, field purpose) not yet cached for this model and prompt version, for logged pastes AND the delivered root text of deliverable fields: a choice question over `request_to_write_answer`, `assistant_reply_framing`, `chat_interface_text`, `unfilled_placeholder`, `none`, answered with a confidence. The question states what the field is for; in a prompt-writing field, a prompt addressed to a model IS the content. Pastes into `ai_output` fields are `expected_ai_output` (no call); texts under 20 characters are `skipped_short`; root texts are cut at `ROOT_LABEL_MAX_CHARS` before sending. The cell also writes this step's one ledger row; with `FORCE_RERUN` it first clears this model + version's cached labels.

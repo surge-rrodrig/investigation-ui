@@ -1,0 +1,6 @@
+# local environment
+*.pyc
+.DS_Store
+
+# exports taken before each Hex edit (see CLAUDE.md)
+backups/

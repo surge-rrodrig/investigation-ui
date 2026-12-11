@@ -1,0 +1,15 @@
+# Cell 5: Review window
+# type INPUT, cellId 31cb53be-de50-58c9-889e-26ebc2654637
+# output sw_window
+# app tab: Overview
+inputType: DROPDOWN
+name: sw_window
+outputType: DYNAMIC
+options:
+  optional: false
+  valueOptions:
+    columnName: value
+    dfName: sw_window_options
+    displayColumnName: label
+    variableName: sw_window_options['value']
+defaultValue: Last 120 days

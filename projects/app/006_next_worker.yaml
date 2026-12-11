@@ -1,0 +1,12 @@
+# Cell 6: Next worker
+# type INPUT, cellId 1bca6d10-f75e-4cbc-b0ff-caf70eaa0bba
+# output nav_next_btn
+# app tab: Overview
+inputType: BUTTON
+name: nav_next_btn
+outputType: BOOLEAN
+options:
+  intent: primary
+  icon: arrow-right
+  text: Next worker
+defaultValue: false

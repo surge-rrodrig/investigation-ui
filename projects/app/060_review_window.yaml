@@ -1,0 +1,15 @@
+# Cell 60: Review window
+# type INPUT, cellId 16488640-c4fd-49ed-bed5-a1bc1294f1c1
+# output wi_request_window
+# app tab: Overview
+inputType: DROPDOWN
+name: wi_request_window
+outputType: DYNAMIC
+options:
+  valueOptions:
+    variableName: wi_window_options['value']
+    dfName: wi_window_options
+    columnName: value
+    displayColumnName: label
+  optional: false
+defaultValue: Last 120 days

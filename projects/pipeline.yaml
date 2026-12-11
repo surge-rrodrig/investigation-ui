@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a265af-9631-7667-865e-663354046375 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a265c3-4b4c-767e-a2a7-138130cb854a # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: Private pipeline for the Worker Investigation app (request queue, per-worker evidence tables). Not for sharing.
   projectId: 01a233cd-4b50-709a-9960-ab00a4bec040 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation – pipeline (private)
@@ -5542,6 +5542,30 @@ appLayout:
                   hideOutput: false
                   type: CELL
                   cellId: 7abb1956-58e3-45b5-9a6c-cf3d84f18443
+                  sharedFilterId: null
+                  height: null
+                  showLabel: true
+                  explorable: null
+        - columns:
+            - start: 0
+              end: 120
+              elements:
+                - showSource: false
+                  hideOutput: false
+                  type: CELL
+                  cellId: 593948a4-2faf-4fbb-9de8-590970587d2d
+                  sharedFilterId: null
+                  height: null
+                  showLabel: true
+                  explorable: null
+        - columns:
+            - start: 0
+              end: 120
+              elements:
+                - showSource: false
+                  hideOutput: false
+                  type: CELL
+                  cellId: 47ab22ab-0979-4da5-8234-662124732e1c
                   sharedFilterId: null
                   height: null
                   showLabel: true

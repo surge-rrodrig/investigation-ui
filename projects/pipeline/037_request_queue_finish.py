@@ -1,5 +1,6 @@
 # Cell 37: Request queue: finish
 # type CODE, cellId 47ab22ab-0979-4da5-8234-662124732e1c
+# app tab: Tab 1
 
 # Request queue: finish. Marks the requests this run claimed as done (with notes), and (re)creates the COVERAGE view the app reads.
 # It depends on the last pipeline cell (wi_done_views_b), so it only runs when every step before it completed; a request whose run died stays 'running'

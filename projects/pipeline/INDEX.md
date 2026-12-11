@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|
 | 1 | MARKDOWN | Overview |  | Tab 1 | [001_overview.md](001_overview.md) |
 | 2 | MARKDOWN | Section: settings |  | Tab 1 | [002_section_settings.md](002_section_settings.md) |
-| 3 | CODE | Settings |  |  | [003_settings.py](003_settings.py) |
+| 3 | CODE | Settings |  | Tab 1 | [003_settings.py](003_settings.py) |
 | 4 | CODE | LLM helpers (proxy call, JSON insert, ledger, per-worker refresh) |  |  | [004_llm_helpers_proxy_call_json_insert_ledger_per_worker_refresh.py](004_llm_helpers_proxy_call_json_insert_ledger_per_worker_refresh.py) |
 | 5 | MARKDOWN | Section: events |  | Tab 1 | [005_section_events.md](005_section_events.md) |
 | 6 | CODE | Per-worker tables: EVENTS, RESP_SCOPE, WORKERS_ANALYSED |  |  | [006_per_worker_tables_events_resp_scope_workers_analysed.py](006_per_worker_tables_events_resp_scope_workers_analysed.py) |
@@ -38,7 +38,7 @@
 | 34 | MARKDOWN | Section: views B |  | Tab 1 | [034_section_views_b.md](034_section_views_b.md) |
 | 35 | CODE | Views: PASTE_LEADS, RESPONSE_SUMMARY, STATUS, FIELD_PURPOSE_ACTIVE, FIELD_RULES_ACTIVE |  |  | [035_views_paste_leads_response_summary_status_field_purpose_acti.py](035_views_paste_leads_response_summary_status_field_purpose_acti.py) |
 | 36 | MARKDOWN | Section: request queue |  | Tab 1 | [036_section_request_queue.md](036_section_request_queue.md) |
-| 37 | CODE | Request queue: finish |  |  | [037_request_queue_finish.py](037_request_queue_finish.py) |
+| 37 | CODE | Request queue: finish |  | Tab 1 | [037_request_queue_finish.py](037_request_queue_finish.py) |
 | 38 | MARKDOWN | Section: datadog |  |  | [038_section_datadog.md](038_section_datadog.md) |
 | 39 | CODE | Datadog: replay tools (from the investigation skill) |  |  | [039_datadog_replay_tools_from_the_investigation_skill.py](039_datadog_replay_tools_from_the_investigation_skill.py) |
 | 40 | CODE | Datadog: session data and replay tests |  |  | [040_datadog_session_data_and_replay_tests.py](040_datadog_session_data_and_replay_tests.py) |

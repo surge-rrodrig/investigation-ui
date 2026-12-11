@@ -5,7 +5,7 @@ if WI_IDLE:
     print('idle run (no pending request): cell skipped')
 else:
     wi_dc.query('CREATE SCHEMA IF NOT EXISTS HEX_DATA.__WORKER_INVESTIGATION')
-    # Per-worker tables RESP_SCOPE, SET_ASIDE, EVENTS (rebuilt for WORKER_EUIDS only; other workers' rows are kept) and WORKERS_ANALYSED.
+    # Per-worker tables RESP_SCOPE, SET_ASIDE, RESP_ORIGIN, EVENTS (rebuilt for WORKER_EUIDS only; other workers' rows are kept) and WORKERS_ANALYSED.
     # Scope (method): delivered work = statuses 2/5/7, rejected = 9 (kept to read the rejection); WINDOW_DAYS days on COMPLETED_AT (not created_at);
     # SET ASIDE from every count: platform copies, delivery copies, synthetic re-imports, admin-phase copies and delivered rows with no completion time (port of the skill's
     # select_scope.classify_set_aside; its "template answers 404" evidence needs the admin API and is not available here, tags are);
@@ -156,6 +156,22 @@ LEFT JOIN FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.PROJECTS p ON p.ID = ev.PROJECT_
 
     wi_table_rows['RESP_SCOPE'] = wi_refresh('RESP_SCOPE', _wi_fill(WI_SQL_RESP_SCOPE), native_euid=True, filtered=False)
     wi_table_rows['SET_ASIDE'] = wi_refresh('SET_ASIDE', _wi_fill(WI_SQL_SET_ASIDE), native_euid=True, filtered=False)
+    # RESP_ORIGIN: one row per response in scope, saying whether it was submitted through the API (read by the PROJECT_SHAPE view, which marks projects whose
+    # responses all came that way). Stored here so that the view, which both apps read on every load, does not have to read TASK_RESPONSES itself.
+    # The value is as of this run, like the rest of the scope.
+    WI_SQL_RESP_ORIGIN = """
+SELECT r.TASK_RESPONSE_ID, r.EUID, COALESCE(tr.STATUS_CHANGE_REASON = 'Submitted via API', FALSE) AS API_SUBMITTED
+FROM HEX_DATA.__WORKER_INVESTIGATION.RESP_SCOPE r
+LEFT JOIN FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.TASK_RESPONSES tr ON tr.ID = r.TASK_RESPONSE_ID
+  AND tr.CREATED_AT >= (SELECT DATEADD(day, -1, MIN(r.RESPONSE_CREATED_AT)) FROM HEX_DATA.__WORKER_INVESTIGATION.RESP_SCOPE r WHERE __WHO__)
+WHERE __WHO__
+"""
+    wi_table_rows['RESP_ORIGIN'] = wi_refresh('RESP_ORIGIN', WI_SQL_RESP_ORIGIN.replace('__WHO__', 'r.EUID IN (%s)' % WI_EU_LIST), native_euid=True, filtered=False)
+    # Workers analyzed before this table existed have no rows in it yet: fill them once. Two runs doing this at the same time can write a row twice; the view reads one value per response.
+    _wi_ro_who = 'r.EUID NOT IN (SELECT EUID FROM %s.RESP_ORIGIN)' % WI_SCHEMA
+    if int(wi_dc.query("SELECT COUNT(*) AS N FROM %s.RESP_SCOPE r WHERE %s" % (WI_SCHEMA, _wi_ro_who)).iloc[0, 0]):
+        wi_dc.query("INSERT INTO %s.RESP_ORIGIN SELECT * FROM (%s)" % (WI_SCHEMA, WI_SQL_RESP_ORIGIN.replace('__WHO__', _wi_ro_who)))
+        print('RESP_ORIGIN: filled for the workers analyzed earlier')
     wi_table_rows['EVENTS'] = wi_refresh('EVENTS', _wi_fill(WI_SQL_EVENTS), native_euid=True, filtered=False)
     print(wi_table_rows)
 

@@ -2,7 +2,7 @@
 
 Usage: python3 projects/sync.py
 
-Writes, for each project (app, pipeline, suspicious, wording):
+Writes, for each project (app, pipeline, suspicious, wording, settings):
   projects/<name>.yaml          the draft, as `hex project export` gives it
   projects/<name>/NNN_<label>.<ext>   one file per cell, in notebook order
                                 (.py code, .sql SQL, .md markdown, .yaml other)
@@ -28,6 +28,7 @@ PROJECTS = {
     "pipeline": "01a233cd-4b50-709a-9960-ab00a4bec040",
     "suspicious": "01a2602e-745d-716e-826f-455d365939f1",
     "wording": "01a26576-6b39-7129-8f0f-33f286b28bb8",   # the component "Worker Investigation: Wording", imported by both apps
+    "settings": "01a274bd-3a4f-774d-b561-2093863dbe48",  # the component "Worker Investigation: Settings" (draft; nothing imports it yet)
 }
 EXT = {"CODE": "py", "SQL": "sql", "MARKDOWN": "md"}
 COMMENT = {"py": "#", "sql": "--"}

@@ -12,13 +12,14 @@ Hex is the source of truth. This repo is a readable mirror plus one build script
 | Suspicious Workers Investigation | `01a2602e-745d-716e-826f-455d365939f1` | Many workers in a list: the hot list or pasted IDs. Public app. |
 | Worker Investigation pipeline (private) | `01a233cd-4b50-709a-9960-ab00a4bec040` | Builds every table both apps read. Runs every 15 minutes and on request. |
 | Worker Investigation: Wording (component) | `01a26576-6b39-7129-8f0f-33f286b28bb8` | Every human-readable string both apps show. Imported by both. |
+| Worker Investigation: Settings (component) | `01a274bd-3a4f-774d-b561-2093863dbe48` | Every shared number: windows, queue sizes, thresholds and limits. Imported by both apps and the pipeline. |
 
 The pipeline writes to `HEX_DATA.__WORKER_INVESTIGATION`. The apps only read it, plus the `REQUESTS` table they write to queue an analysis.
 
 ## Layout
 
 ```
-projects/          mirror of the four Hex projects, one file per cell. Generated. Don't edit.
+projects/          mirror of the five Hex projects, one file per cell. Generated. Don't edit.
 projects/sync.py   regenerates the mirror from Hex
 build/suspicious/  builds the many-worker app from the one-worker app's cells
 backups/           exports taken before edits. Not in git.
@@ -43,6 +44,8 @@ Change something:
 3. `python3 projects/sync.py`, then commit. It also says which drafts differ from what's published.
 
 Change a string: edit the Wording component, publish it, press "Update available" on it in each app, publish each app.
+
+Change a number: edit the Settings component, publish it, press "Update available" on it in the pipeline and in each app, publish all three.
 
 The many-worker app's cards are the one-worker app's cells wrapped as functions. Never edit them in Hex. Change the one-worker app, then:
 

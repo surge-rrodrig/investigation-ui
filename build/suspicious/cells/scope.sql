@@ -1,7 +1,7 @@
 -- Scope counts per worker on the page, read by the analysis cards (the one-worker app's "LLM signals: verdict scope", grouped by worker). A worker with no row has not been analyzed.
 with ids as (select upper(euid) as euid from HEX_DATA.__WORKER_INVESTIGATION.workers_analysed where upper(euid) in ({{ sw_euids | array }}) and {{ sw_version }} <> '' group by 1),
 w as (select upper(euid) as euid, min(window_start) as window_start, max(window_end) as window_end, max(last_run_at) as last_run_at from HEX_DATA.__WORKER_INVESTIGATION.workers_analysed where upper(euid) in ({{ sw_euids | array }}) group by 1),
-rs as (select upper(euid) as euid, count(*) as tasks, count(distinct project_id) as projects, count_if(log_events >= 500) as log_limit_hits from HEX_DATA.__WORKER_INVESTIGATION.resp_scope where upper(euid) in ({{ sw_euids | array }}) group by 1),
+rs as (select upper(euid) as euid, count(*) as tasks, count(distinct project_id) as projects, count_if(log_events >= {{ WIS_LOG_EVENTS_LIMIT }}) as log_limit_hits from HEX_DATA.__WORKER_INVESTIGATION.resp_scope where upper(euid) in ({{ sw_euids | array }}) group by 1),
 sa as (select upper(euid) as euid, count(*) as n from HEX_DATA.__WORKER_INVESTIGATION.set_aside where upper(euid) in ({{ sw_euids | array }}) group by 1),
 tx as (select upper(r.euid) as euid, count(distinct r.task_id) as n from HEX_DATA.__WORKER_INVESTIGATION.resp_scope r join HEX_DATA.__WORKER_INVESTIGATION.root_field_text f on f.task_response_id = r.task_response_id
        where upper(r.euid) in ({{ sw_euids | array }}) and f.root_len > 0 group by 1),

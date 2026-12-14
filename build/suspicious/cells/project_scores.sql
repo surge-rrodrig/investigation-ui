@@ -12,15 +12,15 @@ with s as (
 o as (select s.*, row_number() over (partition by user_id, project_id order by at, task_response_id) as rn from s)
 select o.user_id as "user_id", o.project_id as "project_id", p.name as "project_name", max(u.euid) as "euid",
        count(*) as "scored",
-       count_if(o.z >= 2.1) as "flagged",
-       count_if(o.z > 3) as "very_likely",
+       count_if(o.z >= {{ WIS_Z_YELLOW }}) as "flagged",
+       count_if(o.z > {{ WIS_Z_RED }}) as "very_likely",
        count_if(o.rn <= 3) as "first3_n",
-       count_if(o.rn <= 3 and o.z >= 2.1) as "first3_flagged",
+       count_if(o.rn <= 3 and o.z >= {{ WIS_Z_YELLOW }}) as "first3_flagged",
        avg(o.z) as "z_avg",
        max(o.at) as "last_at"
 from o
 left join fivetran_database.postgres_rds_public.projects p on p.id = o.project_id
 left join fivetran_database.postgres_rds_public.users u on u.id = o.user_id
 group by 1, 2, 3
-qualify row_number() over (partition by o.user_id order by count_if(o.z >= 2.1) / count(*) desc, count(*) desc) <= 200
+qualify row_number() over (partition by o.user_id order by count_if(o.z >= {{ WIS_Z_YELLOW }}) / count(*) desc, count(*) desc) <= {{ WIS_PROJECT_SCORES_MAX_ROWS }}
 order by 1, "flagged" / count(*) desc, "scored" desc

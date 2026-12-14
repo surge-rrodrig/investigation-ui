@@ -9,9 +9,9 @@ import hextoolkit
 
 SW_REQ_TABLE = 'HEX_DATA.__WORKER_INVESTIGATION.REQUESTS'
 SW_PIPELINE_PROJECT = '01a233cd-4b50-709a-9960-ab00a4bec040'      # the private pipeline
-SW_REQ_RECENT_MINUTES = 30
-SW_START_RUNS = 2             # runs started at once; the pipeline keeps at most this many of its own runs going after that
-SW_RUN_WORKERS = 3            # the pipeline's REQUEST_MAX_WORKERS_PER_RUN, to know how many runs a list needs
+SW_REQ_RECENT_MINUTES = WIS_REQUEST_RECENT_MINUTES
+SW_START_RUNS = WIS_RUN_MAX_PARALLEL             # runs started at once; the pipeline keeps at most this many of its own runs going after that
+SW_RUN_WORKERS = WIS_RUN_MAX_WORKERS            # the pipeline's REQUEST_MAX_WORKERS_PER_RUN, to know how many runs a list needs
 
 def _sw_req_lit(s):
     # SQL string literal; "{" is written as a unicode escape so Hex's Jinja pass never sees "{{" in a value
@@ -27,7 +27,7 @@ def _sw_req_dispatch():
     except Exception:
         return False
 
-sw_request_days = SW_WINDOW_DAYS.get(sw_window, 120)      # default 120 days (Ruben, 2026-12-10)
+sw_request_days = SW_WINDOW_DAYS.get(sw_window, WIS_WINDOW_DEFAULT_DAYS)      # default 120 days (Ruben, 2026-12-10)
 sw_request_msg = ''
 if sw_request_btn:
     if not sw_has_ids:

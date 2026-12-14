@@ -14,6 +14,7 @@ def run(label):
     exec(compile(C[label]['config']['source'], label, 'exec'), ns)
 import os
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'projects', 'wording', '001_wording.py')).read(), 'Wording', 'exec'), ns)   # the Wording component (projects/sync.py keeps this copy)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'projects', 'settings', '001_settings.py')).read(), 'Settings', 'exec'), ns)   # the Settings component (same)
 for l in ('Page position state', 'Typed worker IDs and dropdown options'):
     run(l)
 U1, U2 = 'a8ea8109-50e0-400d-b600-ba570ee10a93', '8ce13213-7034-4be0-982b-ce58efd6376b'

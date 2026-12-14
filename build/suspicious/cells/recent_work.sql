@@ -11,13 +11,13 @@ with a as (
           and not (tr.metadata is null or to_varchar(tr.metadata) in ('{}', ''))) as is_own
   from FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.TASK_RESPONSES tr
   where tr.user_id in ({{ sw_user_ids | array }}) and tr.status in (2, 5, 7, 9) and tr.completed_at is not null
-    and tr.created_at >= dateadd('day', -400, sysdate())
-    and convert_timezone('UTC', 'America/Los_Angeles', tr.completed_at) >= dateadd('day', -29, to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
+    and tr.created_at >= dateadd('day', -{{ WIS_WORK_LOOKBACK_DAYS }}, sysdate())
+    and convert_timezone('UTC', 'America/Los_Angeles', tr.completed_at) >= dateadd('day', -({{ WIS_RECENT_WORK_DAYS }} - 1), to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
 ),
 g as (select user_id, count_if(not is_own) as hidden from a group by 1),
 r as (
   select user_id, id, project_id, completed_at from a where is_own
-  qualify row_number() over (partition by user_id order by completed_at desc) <= 2000
+  qualify row_number() over (partition by user_id order by completed_at desc) <= {{ WIS_RECENT_WORK_MAX_ROWS }}
 )
 select g.user_id as "user_id", g.hidden as "hidden", r.id as "response_id", r.project_id as "project_id", p.name as "project_name", r.completed_at as "submitted_at"
 from g

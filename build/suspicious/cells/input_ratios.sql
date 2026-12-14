@@ -10,7 +10,7 @@ with r as (
          try_to_number(tr.metadata:numPasteSignals::string) as paste_n
   from fivetran_database.postgres_rds_public.task_responses tr
   where tr.user_id in ({{ sw_user_ids | array }})
-    and tr.created_at >= dateadd(month, -6, current_timestamp())
+    and tr.created_at >= dateadd(month, -{{ WIS_SIGNALS_LOOKBACK_MONTHS }}, current_timestamp())
 )
 select user_id as "user_id",
        count(*) as "responses_in_window",

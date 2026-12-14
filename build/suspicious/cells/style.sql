@@ -6,10 +6,10 @@ with f as (
          (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.events e where e.task_response_id = r.task_response_id and e.dest_item_id = r.item_id and e.action = 'pasted') as pastes
   from HEX_DATA.__WORKER_INVESTIGATION.root_field_text r
   join HEX_DATA.__WORKER_INVESTIGATION.field_purpose_active fp on fp.project_id = r.project_id and fp.dest_item_id = r.item_id and fp.purpose in ('worker_writing', 'ai_prompt')
-  where upper(r.euid) in ({{ sw_euids | array }}) and r.root_len >= 80
+  where upper(r.euid) in ({{ sw_euids | array }}) and r.root_len >= {{ WIS_STYLE_MIN_CHARS }}
 ),
 g as (
-  select *, iff(pastes = 0, 'typed', iff(cov >= 50, 'pasted', null)) as how,
+  select *, iff(pastes = 0, 'typed', iff(cov >= {{ WIS_STYLE_PASTED_MIN_PCT }}, 'pasted', null)) as how,
          regexp_count(root_text, '[“”‘’—–…]') as special,
          regexp_count(root_text, ' i | i\'|  |[.!?] [a-z]|,[A-Za-z]') as slips
   from f

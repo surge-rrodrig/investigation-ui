@@ -6,6 +6,7 @@ Without the third argument the output is a NEW project (import creates it). With
 
 The cards are the one-worker app's own cells, turned into functions that take one worker's rows (so the two apps draw the same thing):
   Worker Investigation: Wording   the same component import (both apps read their texts from the component; this app's own texts are its last section)
+  Worker Investigation: Settings  the same component import (the WIS_ settings: windows, thresholds and limits, shared with the pipeline)
   Case header, Case header: chips -> sw_header, sw_chips
   Admin actions list              its helpers (the list itself is not shown here)
   Prior verdicts                  -> sw_prior_verdicts
@@ -125,7 +126,7 @@ aa = once(aa, "  select q.created_at as event_at,", "  select q.user_id as user_
 aa = once(aa, "  select a.created_at as event_at,", "  select a.worker_id as user_id, a.created_at as event_at,")
 aa = once(aa, "  select c.created_at as event_at,", "  select c.worker_id as user_id, c.created_at as event_at,")
 aa = once(aa, 'select event_at as "event_at",', 'select user_id as "user_id", event_at as "event_at",')
-aa = once(aa, "order by event_at desc\nlimit 1000", "qualify row_number() over (partition by user_id order by event_at desc) <= 1000\norder by user_id, event_at desc")
+aa = once(aa, "order by event_at desc\nlimit {{ WIS_ADMIN_ACTIONS_MAX_ROWS }}", "qualify row_number() over (partition by user_id order by event_at desc) <= {{ WIS_ADMIN_ACTIONS_MAX_ROWS }}\norder by user_id, event_at desc")
 aa = "-- Admin actions of every worker on the page: the one-worker app's \"Admin actions\" query for a list of workers.\n" + aa
 tm = A['Suspicious teams']['config']['source']
 tm = once(tm, "uq.user_id " + ONE, "uq.user_id " + MANY)
@@ -139,9 +140,8 @@ tm = "-- Team memberships of every worker on the page: the one-worker app's \"Su
 SQL_TEMPLATE = copy.deepcopy(A['Worker identity']['config'])
 def cid(label):
     return B[label]['cellId'] if label in B else str(uuid.uuid5(uuid.UUID('6f0e5c1e-2a57-4d0b-9a57-5b3d5d7a1c10'), label))
-def wording_import():
-    """The Wording component, at the version the one-worker app imports. A new version needs a new import cell: Hex does not refresh the cells of an existing one."""
-    label = 'Worker Investigation: Wording'
+def component_import(label):
+    """A component (Wording, Settings), at the version the one-worker app imports. A new version needs a new import cell: Hex does not refresh the cells of an existing one."""
     comp = copy.deepcopy(A[label]['config'])
     c = {'cellType': 'COMPONENT_IMPORT', 'cellLabel': label, 'config': comp}
     if label in B and B[label]['config'] == comp:
@@ -164,7 +164,8 @@ def dropdown(label, name, df, default=None):
     return inp(label, name, 'DROPDOWN', default, {'optional': False, 'valueOptions': {'columnName': 'value', 'dfName': df, 'displayColumnName': 'label', 'variableName': "%s['value']" % df}}, 'DYNAMIC')
 
 cells = [
-    wording_import(),
+    component_import('Worker Investigation: Wording'),
+    component_import('Worker Investigation: Settings'),
     inp('Worker IDs (EUIDs or user IDs, separated by spaces, commas or new lines). To get back to the default list, clear the IDs and click "Refresh"', 'sw_ids_text', 'TEXT_INPUT', '', {'multiline': True}, 'STRING'),
     code('Page position state', cell_file('nav_state.py')),
     code('Typed worker IDs and dropdown options', cell_file('setup.py')),

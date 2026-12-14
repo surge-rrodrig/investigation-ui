@@ -4,7 +4,7 @@
 import re
 import pandas as pd
 
-SW_MAX_IDS = 500
+SW_MAX_IDS = WIS_BULK_MAX_IDS
 SW_APP_URL = 'https://app.hex.tech/15798ba7-5c1f-47af-861c-d2c680eb19a1/app/Worker-Investigation-0356aJJtzOD6DD5CxWTQ48/latest?_worker_override=%%22%s%%22'      # the one-worker app, opened on a worker
 
 sw_tokens, sw_bad_tokens = [], []
@@ -33,8 +33,8 @@ def wi_pt(x):
     return (t.tz_localize('UTC') if t.tzinfo is None else t).tz_convert(WI_TZ).tz_localize(None)
 
 # "Review window": the same three windows as the one-worker app, without task counts (they would need a count per listed worker).
-SW_WINDOW_DAYS = {wi_t('window.last_days', n=_d): _d for _d in (30, 60, 90, 120)}
+SW_WINDOW_DAYS = {wi_t('window.last_days', n=_d): _d for _d in WIS_WINDOW_OPTIONS_DAYS}
 sw_window_options = pd.DataFrame([{'value': k, 'label': k} for k in SW_WINDOW_DAYS], columns=['value', 'label'])
 # "Workers per page": every listed worker is drawn in full, so the page size decides how long a load takes.
-SW_PAGE_SIZES = {wi_t('bulk.page.size', n=_n): _n for _n in (5, 10, 25, 50)}
+SW_PAGE_SIZES = {wi_t('bulk.page.size', n=_n): _n for _n in WIS_BULK_PAGE_SIZES}
 sw_page_size_options = pd.DataFrame([{'value': k, 'label': k} for k in SW_PAGE_SIZES], columns=['value', 'label'])

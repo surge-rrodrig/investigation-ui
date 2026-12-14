@@ -15,7 +15,7 @@ select sub.user_id as "user_id",
        max(sub.n_submitted) as "n_submitted",
        avg(wr.score) as "z_avg",
        median(wr.score) as "z_median",
-       count_if(wr.score >= 2.1) as "n_21",
-       count_if(wr.score > 3) as "n_3"
+       count_if(wr.score >= {{ WIS_Z_YELLOW }}) as "n_21",
+       count_if(wr.score > {{ WIS_Z_RED }}) as "n_3"
 from sub left join wr on wr.user_id = sub.user_id
 group by sub.user_id

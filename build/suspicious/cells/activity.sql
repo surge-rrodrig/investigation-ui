@@ -17,7 +17,7 @@ tw as (
 lr as (
   select user_id, max(completed_at) as last_response_at
   from fivetran_database.postgres_rds_public.task_responses
-  where user_id in ({{ sw_user_ids | array }}) and status in (2, 5, 7, 9) and completed_at is not null and created_at >= dateadd('day', -400, sysdate())
+  where user_id in ({{ sw_user_ids | array }}) and status in (2, 5, 7, 9) and completed_at is not null and created_at >= dateadd('day', -{{ WIS_WORK_LOOKBACK_DAYS }}, sysdate())
   group by 1
 ),
 ids as (select user_id from wl union select user_id from tw union select user_id from lr)

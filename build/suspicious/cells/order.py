@@ -16,4 +16,4 @@ else:
     sw_all = _sw_rows
 sw_all_euids = [str(r['euid']) for r in sw_all] or ['']
 
-sw_per_page = SW_PAGE_SIZES.get(sw_page_size, 5)
+sw_per_page = SW_PAGE_SIZES.get(sw_page_size, WIS_BULK_PAGE_SIZE_DEFAULT)

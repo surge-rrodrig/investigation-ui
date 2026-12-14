@@ -22,8 +22,8 @@ def sw_hits(ai_scores, activity=None):
     def tile(label, value, color, tip='', under=''):
         return ('<div%s style="min-width:110px%s"><div style="%s">%s</div><div style="%s;color:%s">%s</div>%s</div>'
                 % ((' title="%s"' % escape(tip)) if tip else '', ';cursor:help' if tip else '', sub, label, big, color, value, ('<div style="%s">%s</div>' % (sub, under)) if under else ''))
-    tiles = [tile(wi_t('tiles.z.label'), wi_t('header.na') if zavg is None else '%.2f' % zavg, _sw_tone(zavg, 2.1, 3.000001), wi_t('tiles.z.tip')),
-             tile(wi_t('tiles.above3'), wi_t('header.na') if share3 is None else '%.0f%%' % (100 * share3), _sw_tone(share3, 0.25, 0.5), wi_t('tiles.above3.tip')),
+    tiles = [tile(wi_t('tiles.z.label'), wi_t('header.na') if zavg is None else '%.2f' % zavg, _sw_tone(zavg, WIS_Z_YELLOW, WIS_Z_RED + 0.000001), wi_t('tiles.z.tip')),
+             tile(wi_t('tiles.above3'), wi_t('header.na') if share3 is None else '%.0f%%' % (100 * share3), _sw_tone(share3, WIS_SHARE_YELLOW, WIS_SHARE_RED), wi_t('tiles.above3.tip')),
              tile(wi_t('bulk.hits.scored'), wi_t('header.na') if not n_resp else format(int(n_resp), ','), '#f9fafb')]
     # Pending earnings and last work (Ruben, 2026-12-10), worded as in the one-worker app's Activity tile.
     pending, last_work = _sw_num(activity, 'pending_usd'), _v(activity, 'last_work_at')

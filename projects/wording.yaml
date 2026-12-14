@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a266fc-d6d6-7279-8a96-0b9107e98e75 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27532-9fdc-723b-b03d-098bacd568c1 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: Every text the Worker Investigation and Suspicious Workers Investigation apps show (WI_WORDING, wi_t, wi_tk). Edit here, publish, then update the component in both apps.
   projectId: 01a26576-6b39-7129-8f0f-33f286b28bb8 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: "Worker Investigation: Wording"
@@ -343,6 +343,7 @@ cells:
             # --- Evidence lines (verdict card and evidence summary) ---
             "evidence.paste_mark.label.named": "Pasted from {platform}",
             "evidence.paste_mark.label.small_part": "{named?Pasted from {platform}|AI copy-button mark}, but a small part of the field",
+            "evidence.paste_mark.label.task_ai": "{named?Pasted from {platform}|AI copy-button mark}, but the text is the task's own AI reply",
             "evidence.paste_mark.label.own_assistant": "AI copy-button mark, but this task has its own AI assistant",
             "evidence.paste_mark.label.unnamed": "Pasted with an AI assistant's copy button (tool not named)",
             "evidence.paste_mark.label.google_font": "Google font mark only (Gemini, or a file opened in Google Drive)",
@@ -351,12 +352,15 @@ cells:
             "evidence.field_rule.default": "Field \"{field}\": no text allows AI for this field, so the default (disallowed) applies.",
             "evidence.paste_mark.why.own_assistant": "The task has its own AI assistant on the page, whose copy button may leave the same mark: check where the text came from.",
             "evidence.paste_mark.why.small_part": "The pasted text is under a fifth of the submitted field, so it may be a quotation, or a looked-up word, translation or character, inside the worker's own writing.",
+            "evidence.paste_mark.why.task_ai": "The same text is submitted in \"{ai_field}\", a field of this task that holds an AI's reply, so the worker may be quoting the task's AI rather than using one to write.",
             "evidence.paste_mark.why.google_font": "The paste log marks this paste with the Google Sans Text font only. Gemini leaves that mark, and so do files opened in Google Drive, so it does not show where the text came from.",
             "evidence.rule_text_changed": "The rule text changed after this was submitted; the rule in force at submission was used.",
             "evidence.paste_mark_in_task.label": "{named?Pasted from {platform}|AI copy-button mark}, but the text was copied from the task itself",
             "evidence.paste_mark_in_task.why": "The paste log marks this paste as copied {named?from {platform}|out of an AI assistant with its copy button}, but the same text was copied inside this task earlier (from \"{copied_from}\").",
             "evidence.artifact.label": "AI artifact left in the work",
+            "evidence.artifact.label.task_ai": "AI reply text, but it is the task's own AI reply",
             "evidence.artifact.why": "This text reads as something said to or by an AI assistant ({text_type}), it is in {where}{recurs?, and the same text recurs on {recur_tasks} {recur_tasks|task|tasks}}.",
+            "evidence.artifact.why.task_ai": "The same text is submitted in \"{ai_field}\", a field of this task that holds an AI's reply, so it may have come from the task rather than from an assistant the worker used.",
             "evidence.artifact.text_type.request_to_write_answer": "request to write answer",
             "evidence.artifact.text_type.assistant_reply_framing": "assistant reply framing",
             "evidence.artifact.text_type.chat_interface_text": "chat interface text",

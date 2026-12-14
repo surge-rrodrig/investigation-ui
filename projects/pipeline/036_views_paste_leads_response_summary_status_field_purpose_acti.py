@@ -261,10 +261,20 @@ FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE p JOIN HEX_DATA.__WORKER_INVE
         ('EVIDENCE', """
 CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.EVIDENCE AS
 WITH ai_page AS (SELECT PROJECT_ID FROM HEX_DATA.__WORKER_INVESTIGATION.TEMPLATE_FIELDS WHERE APP_FILLED_REASONS ILIKE '%model-output%' GROUP BY PROJECT_ID),
+task_ai AS (      -- a paste whose whole text the worker also submitted, word for word, in a field of the same response that holds an AI's reply: the task's own AI text (quoted in a rationale, or pasted into the wrong field first). Shown at tier 3, never a hit
+  SELECT e.TASK_RESPONSE_ID, e.EVENT_INDEX, MIN(o.ITEM_LABEL) AS AI_FIELD
+  FROM HEX_DATA.__WORKER_INVESTIGATION.EVENTS e
+    JOIN HEX_DATA.__WORKER_INVESTIGATION.ROOT_FIELD_TEXT o ON o.TASK_RESPONSE_ID = e.TASK_RESPONSE_ID AND o.ITEM_ID <> COALESCE(e.DEST_ITEM_ID, '')
+    JOIN HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE_ACTIVE fp ON fp.PROJECT_ID = o.PROJECT_ID AND fp.DEST_ITEM_ID = o.ITEM_ID AND fp.PURPOSE = 'ai_output'
+  WHERE e.ACTION = 'pasted' AND LENGTH(TRIM(e.EVENT_TEXT)) > 0
+    AND CONTAINS(REGEXP_REPLACE(o.ROOT_TEXT, '[[:space:]]+', ' '), TRIM(REGEXP_REPLACE(e.EVENT_TEXT, '[[:space:]]+', ' ')))
+  GROUP BY 1, 2
+),
 marks AS (
   SELECT s.EUID, 'ai_use' AS CATEGORY,
-    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 3 WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 3 WHEN s.SIGNAL_NAMES_A_TOOL THEN 1 WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 3 ELSE 2 END AS TIER,
+    CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 3 WHEN ta.AI_FIELD IS NOT NULL THEN 3 WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 3 WHEN s.SIGNAL_NAMES_A_TOOL THEN 1 WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 3 ELSE 2 END AS TIER,
     CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 'Google font mark only (Gemini, or a file opened in Google Drive)'
+         WHEN ta.AI_FIELD IS NOT NULL THEN IFF(s.SIGNAL_NAMES_A_TOOL, 'Pasted from ' || s.PLATFORM, 'AI copy-button mark') || ', but the text is the task''s own AI reply'
          WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN IFF(s.SIGNAL_NAMES_A_TOOL, 'Pasted from ' || s.PLATFORM, 'AI copy-button mark') || ', but a small part of the field'
          WHEN s.SIGNAL_NAMES_A_TOOL THEN 'Pasted from ' || s.PLATFORM
          WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 'AI copy-button mark, but this task has its own AI assistant'
@@ -276,20 +286,23 @@ marks AS (
       || ' Field "' || s.FIELD_LABEL || '": ' || IFF(s.RULE_STATE = 'disallowed_explicit', 'the project text forbids AI for this field.', 'no text allows AI for this field, so the default (disallowed) applies.')
       || IFF(NOT s.SIGNAL_NAMES_A_TOOL AND NOT COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), ' The task has its own AI assistant on the page, whose copy button may leave the same mark: check where the text came from.', '')
       || IFF((COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN), ' The pasted text is under a fifth of the submitted field, so it may be a quotation inside the worker''s own writing: it is not counted as a hit.', '')
+      || IFF(ta.AI_FIELD IS NOT NULL, ' The same text is submitted in "' || ta.AI_FIELD || '", a field of this task that holds an AI''s reply, so the worker may be quoting the task''s AI rather than using one to write.', '')
       || IFF(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, ' The rule text changed after this was submitted; the rule in force at submission was used.', '') AS WHY,
     s.RULE_STATE, s.RULE_BASIS, s.SIGNAL AS DETAIL, s.TEXT_LENGTH, s.EVENT_INDEX, s.DEST_ITEM_ID AS ITEM_ID, f.ROOT_LEN AS FIELD_LENGTH, COALESCE(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, FALSE) AS RULE_TEXT_CHANGED, s.TEXT_LENGTH::FLOAT AS WEIGHT,
     CASE WHEN COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) THEN 'evidence.paste_mark.label.google_font'
+         WHEN ta.AI_FIELD IS NOT NULL THEN 'evidence.paste_mark.label.task_ai'
          WHEN (COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN) THEN 'evidence.paste_mark.label.small_part'
          WHEN s.SIGNAL_NAMES_A_TOOL THEN 'evidence.paste_mark.label.named'
          WHEN ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt' THEN 'evidence.paste_mark.label.own_assistant'
          ELSE 'evidence.paste_mark.label.unnamed' END AS LABEL_KEY,
     IFF(COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE), 'evidence.paste_mark.why.google_font', 'evidence.paste_mark.why') AS TEXT_KEY, NULL::VARCHAR AS QUOTE_KEY,
-    OBJECT_CONSTRUCT('platform', s.PLATFORM, 'named', COALESCE(s.SIGNAL_NAMES_A_TOOL, FALSE), 'field', s.FIELD_LABEL, 'why_more', ARRAY_CONSTRUCT_COMPACT(IFF(s.RULE_STATE = 'disallowed_explicit', 'evidence.field_rule.explicit', 'evidence.field_rule.default'),
+    OBJECT_CONSTRUCT('platform', s.PLATFORM, 'named', COALESCE(s.SIGNAL_NAMES_A_TOOL, FALSE), 'field', s.FIELD_LABEL, 'ai_field', ta.AI_FIELD, 'why_more', IFF(ta.AI_FIELD IS NOT NULL AND NOT COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE), ARRAY_CONSTRUCT('evidence.paste_mark.why.task_ai'), ARRAY_CONSTRUCT_COMPACT(IFF(s.RULE_STATE = 'disallowed_explicit', 'evidence.field_rule.explicit', 'evidence.field_rule.default'),
       IFF(NOT s.SIGNAL_NAMES_A_TOOL AND NOT COALESCE(s.SIGNAL_IS_GOOGLE_FONT_ONLY, FALSE) AND (ap.PROJECT_ID IS NOT NULL OR s.FIELD_PURPOSE = 'ai_prompt'), 'evidence.paste_mark.why.own_assistant', NULL),
       IFF((COALESCE(f.ROOT_LEN, 0) > 0 AND s.TEXT_LENGTH < 0.2 * f.ROOT_LEN), 'evidence.paste_mark.why.small_part', NULL),
-      IFF(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, 'evidence.rule_text_changed', NULL))) AS TEXT_ARGS
+      IFF(s.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, 'evidence.rule_text_changed', NULL)))) AS TEXT_ARGS
   FROM HEX_DATA.__WORKER_INVESTIGATION.PASTE_SIGNAL_EVENTS s LEFT JOIN ai_page ap ON ap.PROJECT_ID = s.PROJECT_ID
     LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.ROOT_FIELD_TEXT f ON f.TASK_RESPONSE_ID = s.TASK_RESPONSE_ID AND f.ITEM_ID = s.DEST_ITEM_ID
+    LEFT JOIN task_ai ta ON ta.TASK_RESPONSE_ID = s.TASK_RESPONSE_ID AND ta.EVENT_INDEX = s.EVENT_INDEX
   WHERE s.EVENT_CLASS = 'in a disallowed field'
 ),
 marks_in_task AS (      -- a marked paste whose text was copied inside the task first: shown at tier 3 so a reviewer sees it, never a hit (quoting the model under review, or an original pasted back in to edit)
@@ -307,16 +320,18 @@ marks_in_task AS (      -- a marked paste whose text was copied inside the task 
   WHERE s.EVENT_CLASS LIKE 'sanctioned reading possible: the same text%'
 ),
 arts AS (
-  SELECT l.EUID, 'ai_use' AS CATEGORY, 1 AS TIER, 'AI artifact left in the work' AS TIER_LABEL, 'artifact' AS KIND, l.PROJECT_ID, l.PROJECT_NAME, l.TASK_ID, l.TASK_RESPONSE_ID, l.FIELD_LABEL,
+  SELECT l.EUID, 'ai_use' AS CATEGORY, IFF(ta.AI_FIELD IS NOT NULL, 3, 1) AS TIER, IFF(ta.AI_FIELD IS NOT NULL, 'AI reply text, but it is the task''s own AI reply', 'AI artifact left in the work') AS TIER_LABEL, 'artifact' AS KIND, l.PROJECT_ID, l.PROJECT_NAME, l.TASK_ID, l.TASK_RESPONSE_ID, l.FIELD_LABEL,
     l.EVENT_TIME AS EVENT_AT, l.TEXT_300 AS QUOTE,
     'This text reads as something said to or by an AI assistant (' || REPLACE(l.LABEL, '_', ' ') || '), it is in ' || COALESCE(l.LEG_I_WHERE, 'the record') || ', and '
       || IFF(l.LEG_II_RECURS, 'the same text recurs on ' || GREATEST(COALESCE(l.TASKS_WITH_SAME_TEXT, 0), COALESCE(l.TASKS_WITH_SAME_OPENING, 0)) || ' tasks.', 'the delivered text carries it out.')
-      || ' Field "' || l.FIELD_LABEL || '": ' || IFF(l.RULE_STATE = 'disallowed_explicit', 'the project text forbids AI for this field.', 'no text allows AI for this field, so the default (disallowed) applies.') AS WHY,
+      || ' Field "' || l.FIELD_LABEL || '": ' || IFF(l.RULE_STATE = 'disallowed_explicit', 'the project text forbids AI for this field.', 'no text allows AI for this field, so the default (disallowed) applies.')
+      || IFF(ta.AI_FIELD IS NOT NULL, ' The same text is submitted in "' || ta.AI_FIELD || '", a field of this task that holds an AI''s reply, so it may have come from the task rather than from an assistant the worker used.', '') AS WHY,
     l.RULE_STATE, l.RULE_BASIS, l.LABEL || ' (' || ROUND(l.LABEL_CONFIDENCE, 2) || ')' AS DETAIL, l.TEXT_LENGTH, l.EVENT_INDEX, l.ITEM_ID, f.ROOT_LEN AS FIELD_LENGTH, COALESCE(l.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS, FALSE) AS RULE_TEXT_CHANGED, l.TEXT_LENGTH::FLOAT AS WEIGHT,
-    'evidence.artifact.label' AS LABEL_KEY, 'evidence.artifact.why' AS TEXT_KEY, NULL::VARCHAR AS QUOTE_KEY,
+    IFF(ta.AI_FIELD IS NOT NULL, 'evidence.artifact.label.task_ai', 'evidence.artifact.label') AS LABEL_KEY, 'evidence.artifact.why' AS TEXT_KEY, NULL::VARCHAR AS QUOTE_KEY,
     OBJECT_CONSTRUCT('text_type_key', 'evidence.artifact.text_type.' || l.LABEL, 'where_key', 'evidence.artifact.where.' || COALESCE(l.LEG_I_WHERE_CODE, 'record'),
-      'recurs', COALESCE(l.LEG_II_RECURS, FALSE), 'recur_tasks', GREATEST(COALESCE(l.TASKS_WITH_SAME_TEXT, 0), COALESCE(l.TASKS_WITH_SAME_OPENING, 0)), 'field', l.FIELD_LABEL, 'why_more', ARRAY_CONSTRUCT(IFF(l.RULE_STATE = 'disallowed_explicit', 'evidence.field_rule.explicit', 'evidence.field_rule.default'))) AS TEXT_ARGS
-  FROM HEX_DATA.__WORKER_INVESTIGATION.ARTIFACT_LEADS l LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.ROOT_FIELD_TEXT f ON f.TASK_RESPONSE_ID = l.TASK_RESPONSE_ID AND f.ITEM_ID = l.ITEM_ID WHERE l.LEAD_STATUS LIKE 'direct evidence%'
+      'recurs', COALESCE(l.LEG_II_RECURS, FALSE), 'recur_tasks', GREATEST(COALESCE(l.TASKS_WITH_SAME_TEXT, 0), COALESCE(l.TASKS_WITH_SAME_OPENING, 0)), 'field', l.FIELD_LABEL, 'ai_field', ta.AI_FIELD, 'why_more', IFF(ta.AI_FIELD IS NOT NULL, ARRAY_CONSTRUCT('evidence.artifact.why.task_ai'), ARRAY_CONSTRUCT(IFF(l.RULE_STATE = 'disallowed_explicit', 'evidence.field_rule.explicit', 'evidence.field_rule.default')))) AS TEXT_ARGS
+  FROM HEX_DATA.__WORKER_INVESTIGATION.ARTIFACT_LEADS l LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.ROOT_FIELD_TEXT f ON f.TASK_RESPONSE_ID = l.TASK_RESPONSE_ID AND f.ITEM_ID = l.ITEM_ID
+    LEFT JOIN task_ai ta ON l.SOURCE = 'paste' AND ta.TASK_RESPONSE_ID = l.TASK_RESPONSE_ID AND ta.EVENT_INDEX = l.EVENT_INDEX WHERE l.LEAD_STATUS LIKE 'direct evidence%'
 ),
 rev AS (
   SELECT r.EUID, 'poor_work' AS CATEGORY,

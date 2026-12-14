@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a27507-f185-767a-ab84-1ed6b72109f7 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27538-7bf0-74ca-956c-68e97637afbb # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -33,12 +33,12 @@ sharedAssets:
   externalFileIntegrations: []
 cells:
   - cellType: COMPONENT_IMPORT
-    cellId: f4853615-c32d-4bce-830c-19d723fe1df5 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellId: 6e283089-eb06-4461-9a64-387e8d26f781 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Wording"
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "16"
+        version: "20"
   - cellType: COMPONENT_IMPORT
     cellId: 71280677-ac59-4981-9b00-fcd549930407 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Settings"
@@ -1381,8 +1381,8 @@ cells:
             # Wording from the team logbook's "LLM Look-Alikes" tab (signal numbers in brackets).
             k, lab = r.get('kind'), str(r.get('tier_label') or '')
             if k == 'paste_mark':
-                _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part label with its named value
-                _named = (_lk == 'evidence.paste_mark.label.named' or (_lk == 'evidence.paste_mark.label.small_part' and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
+                _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part or task's-own-AI label with its named value
+                _named = (_lk == 'evidence.paste_mark.label.named' or (_lk in ('evidence.paste_mark.label.small_part', 'evidence.paste_mark.label.task_ai') and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
                 if not _named:
                     if 'Google Sans' in str(r.get('detail') or ''):      # the Google font names no tool: files opened in Google Drive leave it too [15]
                         return wi_t('verdict.hint.google_font', label=lab)

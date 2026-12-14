@@ -106,8 +106,8 @@ def _vc_hint(r):
     # Wording from the team logbook's "LLM Look-Alikes" tab (signal numbers in brackets).
     k, lab = r.get('kind'), str(r.get('tier_label') or '')
     if k == 'paste_mark':
-        _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part label with its named value
-        _named = (_lk == 'evidence.paste_mark.label.named' or (_lk == 'evidence.paste_mark.label.small_part' and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
+        _lk = _vc_key(r, 'label_key')      # a tool named: the "named" label, or the small-part or task's-own-AI label with its named value
+        _named = (_lk == 'evidence.paste_mark.label.named' or (_lk in ('evidence.paste_mark.label.small_part', 'evidence.paste_mark.label.task_ai') and bool(_wi_args(r.get('text_args')).get('named')))) if _lk else lab.startswith('Pasted from')
         if not _named:
             if 'Google Sans' in str(r.get('detail') or ''):      # the Google font names no tool: files opened in Google Drive leave it too [15]
                 return wi_t('verdict.hint.google_font', label=lab)

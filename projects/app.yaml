@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a26705-a75b-7095-814d-c3e36e6d088b # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27507-f185-767a-ab84-1ed6b72109f7 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -39,6 +39,13 @@ cells:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
         version: "16"
+  - cellType: COMPONENT_IMPORT
+    cellId: 71280677-ac59-4981-9b00-fcd549930407 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellLabel: "Worker Investigation: Settings"
+    config:
+      component:
+        id: 01a274bd-3a4f-774d-b561-2093863dbe48
+        version: "7"
   - cellType: SQL
     cellId: d8f68637-1ade-46da-ad5a-a0cb9aae026d # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Top 10 workers by AI-detection average
@@ -618,7 +625,7 @@ cells:
         join fivetran_database.postgres_rds_public.projects p on p.id = e.project_id
         join fivetran_database.postgres_rds_public.users u on u.id = p.user_id
         where upper(e.euid) = upper({{ worker_euid }})
-          and e.tier <= 2
+          and e.tier <= {{ WIS_EVIDENCE_MAX_TIER }}
           and {{ wi_version }} <> ''      -- the pipeline's stamp: read again only after a pipeline run has written (see "LLM signals: data version")
         group by e.project_id
       dataFrameCell: false
@@ -670,7 +677,7 @@ cells:
                   where upper(r.euid) = upper({{ worker_euid }})
                     and ((v.source = 'task_response_version' and v.reviewed and coalesce(v.review_score, v.review_score_for_current) is not null and coalesce(v.comment_text, '') not ilike 'Auto-QC%')
                          or (v.source = 'work_review' and v.review_kind in (2, 5, 9)))) as "tasks_reviewed",
-               (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.resp_scope where upper(euid) = upper({{ worker_euid }}) and log_events >= 500) as "log_limit_hits",
+               (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.resp_scope where upper(euid) = upper({{ worker_euid }}) and log_events >= {{ WIS_LOG_EVENTS_LIMIT }}) as "log_limit_hits",
                (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.time_units where upper(euid) = upper({{ worker_euid }}) and not coalesce(admin_entered, false)) as "time_reports",
                -- projects where AI use could not be checked (callback shells, or no field rules): JSON list of {p: project name, n: responses, note, k: the note's catalog key, a: its values}
                -- (k and a through object_construct(*), so this runs on a PROJECT_SHAPE view created before the pipeline had them)
@@ -781,10 +788,10 @@ cells:
                  (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.events e where e.task_response_id = r.task_response_id and e.dest_item_id = r.item_id and e.action = 'pasted') as pastes
           from HEX_DATA.__WORKER_INVESTIGATION.root_field_text r
           join HEX_DATA.__WORKER_INVESTIGATION.field_purpose_active fp on fp.project_id = r.project_id and fp.dest_item_id = r.item_id and fp.purpose in ('worker_writing', 'ai_prompt')
-          where upper(r.euid) = upper({{ worker_euid }}) and r.root_len >= 80
+          where upper(r.euid) = upper({{ worker_euid }}) and r.root_len >= {{ WIS_STYLE_MIN_CHARS }}
         ),
         g as (
-          select *, iff(pastes = 0, 'typed', iff(cov >= 50, 'pasted', null)) as how,
+          select *, iff(pastes = 0, 'typed', iff(cov >= {{ WIS_STYLE_PASTED_MIN_PCT }}, 'pasted', null)) as how,
                  regexp_count(root_text, '[“”‘’—–…]') as special,
                  regexp_count(root_text, ' i | i\'|  |[.!?] [a-z]|,[A-Za-z]') as slips
           from f
@@ -837,7 +844,7 @@ cells:
         select status as "status", note as "note", views as "views", task_views as "task_views", pastes as "pastes", replay_candidates as "replay_candidates", replay_read as "replay_read",
                pooled as "pooled", flags as "flags", fetched_at as "fetched_at",
                object_construct(*):NOTES::varchar as "notes",      -- the note as JSON [{key, args}] (wording step 3); NULL before the pipeline wrote it
-               (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.dd_pastes p where upper(p.euid) = upper({{ worker_euid }}) and p.length > 5000) as "long_pastes",
+               (select count(*) from HEX_DATA.__WORKER_INVESTIGATION.dd_pastes p where upper(p.euid) = upper({{ worker_euid }}) and p.length > {{ WIS_DD_LONG_PASTE_CHARS }}) as "long_pastes",
                (select max(p.length) from HEX_DATA.__WORKER_INVESTIGATION.dd_pastes p where upper(p.euid) = upper({{ worker_euid }})) as "longest_paste"
         from HEX_DATA.__WORKER_INVESTIGATION.dd_worker
         where upper(euid) = upper({{ worker_euid }})
@@ -1080,7 +1087,7 @@ cells:
           union all select * from notes
         )
         order by event_at desc
-        limit 1000
+        limit {{ WIS_ADMIN_ACTIONS_MAX_ROWS }}
       dataFrameCell: false
       dataConnectionId: 89de9e7e-05af-492c-a9cd-a4495246b880
       resultVariableName: admin_actions
@@ -1866,7 +1873,7 @@ cells:
                   and not (tr.metadata is null or to_varchar(tr.metadata) in ('{}', ''))) as is_own
           from FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.TASK_RESPONSES tr
           where tr.user_id = {{ worker_user_id }} and tr.status in (2, 5, 7, 9) and tr.completed_at is not null
-            and tr.created_at >= dateadd('day', -400, sysdate())
+            and tr.created_at >= dateadd('day', -{{ WIS_WORK_LOOKBACK_DAYS }}, sysdate())
         ),
         g as (
           select count(distinct iff(is_own and completed_at >= dateadd('day', -29, to_date(sysdate())), task_id, null)) as n30,
@@ -1874,13 +1881,13 @@ cells:
                  count(distinct iff(is_own and completed_at >= dateadd('day', -89, to_date(sysdate())), task_id, null)) as n90,
                  count(distinct iff(is_own and completed_at >= dateadd('day', -119, to_date(sysdate())), task_id, null)) as n120,
                  max(iff(is_own, completed_at, null)) as last_completed_at,
-                 count_if(not is_own and convert_timezone('UTC', 'America/Los_Angeles', completed_at) >= dateadd('day', -29, to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))) as hidden
+                 count_if(not is_own and convert_timezone('UTC', 'America/Los_Angeles', completed_at) >= dateadd('day', -({{ WIS_RECENT_WORK_DAYS }} - 1), to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))) as hidden
           from a
         ),
         r as (
           select id, project_id, completed_at from a
-          where is_own and convert_timezone('UTC', 'America/Los_Angeles', completed_at) >= dateadd('day', -29, to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
-          order by completed_at desc limit 2000
+          where is_own and convert_timezone('UTC', 'America/Los_Angeles', completed_at) >= dateadd('day', -({{ WIS_RECENT_WORK_DAYS }} - 1), to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
+          order by completed_at desc limit {{ WIS_RECENT_WORK_MAX_ROWS }}
         )
         select g.n30 as "n30", g.n60 as "n60", g.n90 as "n90", g.n120 as "n120", g.last_completed_at as "last_completed_at", g.hidden as "hidden",
                r.id as "response_id", r.project_id as "project_id", p.name as "project_name", r.completed_at as "submitted_at"
@@ -1939,7 +1946,7 @@ cells:
           select user_id, max(completed_at) as last_response_at
           from fivetran_database.postgres_rds_public.task_responses
           where user_id = (select coalesce(max(id), trim({{ worker_id }})) from fivetran_database.postgres_rds_public.users where id = trim({{ worker_id }}) or euid = upper(trim({{ worker_id }})))
-            and status in (2, 5, 7, 9) and completed_at is not null and created_at >= dateadd('day', -400, sysdate())
+            and status in (2, 5, 7, 9) and completed_at is not null and created_at >= dateadd('day', -{{ WIS_WORK_LOOKBACK_DAYS }}, sysdate())
           group by 1
         )
         select dw.id as "user_id",
@@ -2274,7 +2281,7 @@ cells:
         -- joined in "Linked accounts: combine" (2026-12-08: the team lookup inside this query made Snowflake group all 164 million qualification rows first, 30 s of 42).
         with me as (
           select id,
-                 nullif(case when length(regexp_replace(phone, '[^0-9]', '')) >= 8 then regexp_replace(phone, '[^0-9]', '') end, '') as phone_n,
+                 nullif(case when length(regexp_replace(phone, '[^0-9]', '')) >= {{ WIS_LINK_PHONE_MIN_DIGITS }} then regexp_replace(phone, '[^0-9]', '') end, '') as phone_n,
                  nullif(iff(split_part(lower(trim(email)), '@', 2) in ('gmail.com', 'googlemail.com'), replace(split_part(split_part(lower(trim(email)), '@', 1), '+', 1), '.', '') || '@gmail.com',
                             split_part(split_part(lower(trim(email)), '@', 1), '+', 1) || '@' || split_part(lower(trim(email)), '@', 2)), '@') as email_n,
                  nullif(iff(split_part(lower(trim(paypal_email)), '@', 2) in ('gmail.com', 'googlemail.com'), replace(split_part(split_part(lower(trim(paypal_email)), '@', 1), '+', 1), '.', '') || '@gmail.com',
@@ -2288,7 +2295,7 @@ cells:
         ),
         o as (
           select u.id, u.euid, u.created_at, u.deleted_at,
-                 nullif(case when length(regexp_replace(u.phone, '[^0-9]', '')) >= 8 then regexp_replace(u.phone, '[^0-9]', '') end, '') as phone_n,
+                 nullif(case when length(regexp_replace(u.phone, '[^0-9]', '')) >= {{ WIS_LINK_PHONE_MIN_DIGITS }} then regexp_replace(u.phone, '[^0-9]', '') end, '') as phone_n,
                  nullif(iff(split_part(lower(trim(u.email)), '@', 2) in ('gmail.com', 'googlemail.com'), replace(split_part(split_part(lower(trim(u.email)), '@', 1), '+', 1), '.', '') || '@gmail.com',
                             split_part(split_part(lower(trim(u.email)), '@', 1), '+', 1) || '@' || split_part(lower(trim(u.email)), '@', 2)), '@') as email_n,
                  nullif(iff(split_part(lower(trim(u.paypal_email)), '@', 2) in ('gmail.com', 'googlemail.com'), replace(split_part(split_part(lower(trim(u.paypal_email)), '@', 1), '+', 1), '.', '') || '@gmail.com',
@@ -2315,9 +2322,9 @@ cells:
         ),
         k as (   -- drop identifiers shared by more than 50 accounts
           select m.*,
-                 m_email and count_if(m_email) over () <= 50 as s_email, m_phone and count_if(m_phone) over () <= 50 as s_phone,
-                 m_linkedin and count_if(m_linkedin) over () <= 50 as s_linkedin, m_ip and count_if(m_ip) over () <= 50 as s_ip,
-                 (m_name and m_birth) and count_if(m_name and m_birth) over () <= 50 as s_name_birth
+                 m_email and count_if(m_email) over () <= {{ WIS_LINK_MAX_SHARED }} as s_email, m_phone and count_if(m_phone) over () <= {{ WIS_LINK_MAX_SHARED }} as s_phone,
+                 m_linkedin and count_if(m_linkedin) over () <= {{ WIS_LINK_MAX_SHARED }} as s_linkedin, m_ip and count_if(m_ip) over () <= {{ WIS_LINK_MAX_SHARED }} as s_ip,
+                 (m_name and m_birth) and count_if(m_name and m_birth) over () <= {{ WIS_LINK_MAX_SHARED }} as s_name_birth
           from m
         ),
         c as (select * from k where s_email or s_phone or s_linkedin or s_ip or s_name_birth)
@@ -2499,7 +2506,7 @@ cells:
         left join analytics.public.dim_workers dw on dw.id = c.id
         left join teams t on t.user_id = c.id
         order by c.direction desc, "red_flag" desc, c.referred_at desc nulls last
-        limit 500
+        limit {{ WIS_REFERRALS_MAX_ROWS }}
       dataFrameCell: false
       dataConnectionId: 89de9e7e-05af-492c-a9cd-a4495246b880
       resultVariableName: referrals
@@ -2734,13 +2741,13 @@ cells:
                  try_to_number(tr.metadata:untrustedInputEvents::string) as untrusted_events
           from fivetran_database.postgres_rds_public.task_responses tr
           where tr.user_id = (select coalesce(max(id), trim({{ worker_id }})) from fivetran_database.postgres_rds_public.users where id = trim({{ worker_id }}) or euid = upper(trim({{ worker_id }})))
-            and tr.created_at >= dateadd(month, -6, current_timestamp())
+            and tr.created_at >= dateadd(month, -{{ WIS_SIGNALS_LOOKBACK_MONTHS }}, current_timestamp())
             and tr.metadata:keyPresses is not null
             and tr.metadata:untrustedInputEvents is not null
         )
         select (select count(*)
                 from fivetran_database.postgres_rds_public.task_responses
-                where user_id = (select coalesce(max(id), trim({{ worker_id }})) from fivetran_database.postgres_rds_public.users where id = trim({{ worker_id }}) or euid = upper(trim({{ worker_id }}))) and created_at >= dateadd(month, -6, current_timestamp())) as "responses_in_window",
+                where user_id = (select coalesce(max(id), trim({{ worker_id }})) from fivetran_database.postgres_rds_public.users where id = trim({{ worker_id }}) or euid = upper(trim({{ worker_id }}))) and created_at >= dateadd(month, -{{ WIS_SIGNALS_LOOKBACK_MONTHS }}, current_timestamp())) as "responses_in_window",
                count(*) as "responses_with_both_keys",
                sum(key_presses) as "key_presses",
                sum(untrusted_events) as "untrusted_events",
@@ -2825,7 +2832,7 @@ cells:
                count_if(try_to_number(tr.metadata:numPasteSignals::string) > 0) / nullif(count(*), 0) as "paste_ratio"
         from fivetran_database.postgres_rds_public.task_responses tr
         where tr.user_id = (select coalesce(max(id), trim({{ worker_id }})) from fivetran_database.postgres_rds_public.users where id = trim({{ worker_id }}) or euid = upper(trim({{ worker_id }})))
-          and tr.created_at >= dateadd(month, -6, current_timestamp())
+          and tr.created_at >= dateadd(month, -{{ WIS_SIGNALS_LOOKBACK_MONTHS }}, current_timestamp())
           and tr.metadata:numPasteSignals is not null
       dataFrameCell: false
       dataConnectionId: 89de9e7e-05af-492c-a9cd-a4495246b880
@@ -2900,8 +2907,8 @@ cells:
                (select count(*) from tr where status in (2, 5, 7, 9)) as "n_submitted",
                avg(iff(review_kind = 19, score, null)) as "z_avg",
                median(iff(review_kind = 19, score, null)) as "z_median",
-               count_if(review_kind = 19 and score >= 2.1) as "n_21",
-               count_if(review_kind = 19 and score > 3) as "n_3",
+               count_if(review_kind = 19 and score >= {{ WIS_Z_YELLOW }}) as "n_21",
+               count_if(review_kind = 19 and score > {{ WIS_Z_RED }}) as "n_3",
                -- Pangram (review_kind 17, ai_detection_score_pangram): one 0-1 score per scored field, all time. Shown as a comparison line only; few projects run it.
                avg(iff(review_kind = 17, score, null)) as "avg_pangram",
                count(distinct iff(review_kind = 17, task_response_id, null)) as "n_pangram"
@@ -3036,10 +3043,10 @@ cells:
         o as (select s.*, row_number() over (partition by project_id order by at, task_response_id) as rn from s)
         select o.project_id as "project_id", p.name as "project_name", max(u.euid) as "euid",
                count(*) as "scored",
-               count_if(o.z >= 2.1) as "flagged",
-               count_if(o.z > 3) as "very_likely",
+               count_if(o.z >= {{ WIS_Z_YELLOW }}) as "flagged",
+               count_if(o.z > {{ WIS_Z_RED }}) as "very_likely",
                count_if(o.rn <= 3) as "first3_n",
-               count_if(o.rn <= 3 and o.z >= 2.1) as "first3_flagged",
+               count_if(o.rn <= 3 and o.z >= {{ WIS_Z_YELLOW }}) as "first3_flagged",
                avg(o.z) as "z_avg",
                max(o.at) as "last_at"
         from o
@@ -3047,7 +3054,7 @@ cells:
         left join fivetran_database.postgres_rds_public.users u on u.id = o.user_id
         group by 1, 2
         order by "flagged" / count(*) desc, "scored" desc
-        limit 200
+        limit {{ WIS_PROJECT_SCORES_MAX_ROWS }}
       dataFrameCell: false
       dataConnectionId: 89de9e7e-05af-492c-a9cd-a4495246b880
       resultVariableName: project_scores
@@ -3230,7 +3237,7 @@ cells:
         join FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.TIMED_WORK_ENTRIES e
           on e.user_id = u.id and e.deleted_at is null and not coalesce(e._fivetran_deleted, false) and coalesce(e.time_in_minutes, 0) > 0
          and e.admin_created_by_user_id is null
-         and convert_timezone('UTC', 'America/Los_Angeles', e.created_at) >= dateadd('day', -29, to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
+         and convert_timezone('UTC', 'America/Los_Angeles', e.created_at) >= dateadd('day', -({{ WIS_RECENT_WORK_DAYS }} - 1), to_date(convert_timezone('UTC', 'America/Los_Angeles', sysdate())))
         left join FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.PROJECTS p on p.id = e.project_id
         where {{ worker_euid }} <> '' and upper(u.euid) = upper({{ worker_euid }})
         group by 1, 2, 3
@@ -3300,7 +3307,7 @@ cells:
         from html import escape
         from IPython.display import HTML, display
 
-        _PS_MIN = 3      # scored responses a project needs before its share counts
+        _PS_MIN = WIS_Z_PROJECT_MIN_SCORED      # scored responses a project needs before its share counts
         _ps = project_scores if project_scores is not None else pd.DataFrame()
 
         def _ps_row(r):
@@ -3312,7 +3319,7 @@ cells:
             share = fl / n if n else 0
             # Yellow from 25%, red from 50%, like the Overview tiles (Ruben, 2026-12-09); only for a project with enough scored responses.
             def tone(x):
-                return '#f9fafb' if n < _PS_MIN else '#f87171' if x >= 0.5 else '#facc15' if x >= 0.25 else '#f9fafb'
+                return '#f9fafb' if n < _PS_MIN else '#f87171' if x >= WIS_SHARE_RED else '#facc15' if x >= WIS_SHARE_YELLOW else '#f9fafb'
             color, color3 = tone(share), tone(vl / n if n else 0)
             td = 'border:0;background:transparent;padding:4px 18px 4px 0;font-size:13px;white-space:nowrap'
             return ('<tr style="background:transparent;border:0"><td style="border:0;background:transparent;padding:4px 18px 4px 0;font-size:13px">'
@@ -3333,7 +3340,7 @@ cells:
         if len(_ps):
             _ps = _ps.assign(_share=_ps['flagged'] / _ps['scored']).sort_values(['_share', 'scored'], ascending=[False, False])
             _ps_big = _ps[_ps['scored'] >= _PS_MIN]
-            _ps_hit = _ps_big[_ps_big['_share'] >= 0.5]
+            _ps_hit = _ps_big[_ps_big['_share'] >= WIS_SHARE_RED]
             _ps_rest = _ps[~_ps.index.isin(_ps_hit.index)]
             _ps_head = ('<span style="color:#f87171;font-weight:700">%s</span>' if len(_ps_hit) else '<span style="color:#9ca3af">%s</span>') % wi_t('projscore.head', n=len(_ps_hit))
             if not len(_ps_rest):
@@ -3366,7 +3373,7 @@ cells:
 
         # Weekly claimed hours, bars colored like the Overview cards: gray normal, yellow 60h+, red 80h+.
         def _weekly_color(h):
-            return "#f87171" if h >= 80 else "#facc15" if h >= 60 else "#6b7280"
+            return "#f87171" if h >= WIS_WEEK_HOURS_RED else "#facc15" if h >= WIS_WEEK_HOURS_YELLOW else "#6b7280"
 
         _w = weekly_work.copy() if weekly_work is not None else None
         if _w is None or len(_w) == 0:
@@ -3584,8 +3591,8 @@ cells:
 
         zavg, zmed, cnt = _n(ai_scores, "z_avg"), _n(ai_scores, "z_median"), _n(ai_scores, "n")
         n_resp, n_sub, n3 = _n(ai_scores, "n_responses"), _n(ai_scores, "n_submitted"), _n(ai_scores, "n_3")
-        Z_RED = 3.000001  # red strictly above 3; yellow from 2.1
-        zband = "" if zavg is None else (wi_t("tiles.zband.very_likely") if zavg > 3 else wi_t("tiles.zband.likely") if zavg >= 2.1 else wi_t("tiles.zband.nominal"))
+        Z_RED = WIS_Z_RED + 0.000001  # red strictly above WIS_Z_RED; yellow from WIS_Z_YELLOW
+        zband = "" if zavg is None else (wi_t("tiles.zband.very_likely") if zavg > WIS_Z_RED else wi_t("tiles.zband.likely") if zavg >= WIS_Z_YELLOW else wi_t("tiles.zband.nominal"))
         earned, pending = _n(earnings_summary, "earned_usd") or 0, _n(earnings_summary, "pending_usd") or 0
         ru = _n(untrusted_input, "untrusted_ratio")
         exceeds = _n(untrusted_input, "untrusted_exceeds_total") or 0
@@ -3607,14 +3614,14 @@ cells:
                     'target="_blank" style="color:#60a5fa">%s</a>' % (_tl_caps_euid, wi_t('tiles.paste.caps')))
         ai_card = f'''<div style="{card}"><div style="{sub}">{wi_t('tiles.ai.title')}</div>
         <div style="display:flex;gap:24px;margin-top:12px;padding-top:10px;border-top:1px solid #374151">
-        <div title="{wi_t('tiles.z.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.z.label')}</div><div style="{big};color:{_tone(zavg, 2.1, Z_RED)}">{wi_t('header.na') if zavg is None else f"{zavg:.2f}"} <span style="font-size:13px;font-weight:400;color:#9ca3af">{zband}</span></div></div>
-        <div><div style="{sub}">{wi_t('tiles.median')}</div><div style="{big};color:{_tone(zmed, 2.1, Z_RED)}">{wi_t('header.na') if zmed is None else f"{zmed:.2f}"}</div></div>
+        <div title="{wi_t('tiles.z.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.z.label')}</div><div style="{big};color:{_tone(zavg, WIS_Z_YELLOW, Z_RED)}">{wi_t('header.na') if zavg is None else f"{zavg:.2f}"} <span style="font-size:13px;font-weight:400;color:#9ca3af">{zband}</span></div></div>
+        <div><div style="{sub}">{wi_t('tiles.median')}</div><div style="{big};color:{_tone(zmed, WIS_Z_YELLOW, Z_RED)}">{wi_t('header.na') if zmed is None else f"{zmed:.2f}"}</div></div>
         <div><div style="{sub}">{wi_t('tiles.scored')}</div><div style="{big}">{wi_t('header.na') if not n_resp else f"{n_resp:,.0f}"} <span style="font-size:13px;font-weight:400;color:#9ca3af">{wi_t('tiles.of', n=f"{n_sub:,.0f}" if n_sub else wi_t('header.na'))}</span></div></div>
-        <div title="{wi_t('tiles.above3.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.above3')}</div><div style="{big};color:{_tone(n3 / cnt if cnt else None, 0.25, 0.5)}">{wi_t('header.na') if not cnt else f"{n3 / cnt:.0%}"}</div></div></div>
+        <div title="{wi_t('tiles.above3.tip')}" style="cursor:help"><div style="{sub}">{wi_t('tiles.above3')}</div><div style="{big};color:{_tone(n3 / cnt if cnt else None, WIS_SHARE_YELLOW, WIS_SHARE_RED)}">{wi_t('header.na') if not cnt else f"{n3 / cnt:.0%}"}</div></div></div>
         <div style="margin-top:12px;padding-top:10px;border-top:1px solid #374151">
         <div style="font-size:13px;color:#f9fafb"><span title="{wi_t('tiles.paste.tip', analyzed=rp_analyzed)}" style="color:#9ca3af;cursor:help">{wi_t('tiles.paste.hits' if rp_analyzed else 'tiles.paste')}</span> <b>{wi_t('header.na') if rp is None else f"{rp:.0%}"}</b>
         <span style="color:#9ca3af">{"" if rp is None else wi_t('tiles.n', n=rp_n)}</span>{_tl_caps}</div>
-        <div style="margin-top:6px;font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.untrusted')}</span> <b style="color:{_tone(ru, 0.25, 0.5)}">{wi_t('header.na') if ru is None else f"{ru:.1%}"}</b></div>
+        <div style="margin-top:6px;font-size:13px;color:#f9fafb"><span style="color:#9ca3af">{wi_t('tiles.untrusted')}</span> <b style="color:{_tone(ru, WIS_SHARE_YELLOW, WIS_SHARE_RED)}">{wi_t('header.na') if ru is None else f"{ru:.1%}"}</b></div>
         <div title="{wi_t('tiles.pangram.tip')}" style="margin-top:6px;font-size:13px;color:#f9fafb;cursor:help"><span style="color:#9ca3af">{wi_t('tiles.pangram')}</span> {'<span style="color:#9ca3af">' + wi_t('tiles.pangram.none') + '</span>' if not pg_n or pg is None else f"<b>{pg:.2f}</b> <span style='color:#9ca3af'>{wi_t('tiles.n', n=pg_n)}</span>"}</div>
         {warn}</div></div>'''
 
@@ -3665,8 +3672,8 @@ cells:
         from html import escape
         from IPython.display import HTML, display
 
-        _RW_DAYS_PER_PAGE = 3
-        _RW_LIMIT = 2000      # the response query's row limit; said on the page when it is reached
+        _RW_DAYS_PER_PAGE = WIS_RECENT_WORK_DAYS_PER_PAGE
+        _RW_LIMIT = WIS_RECENT_WORK_MAX_ROWS      # the response query's row limit; said on the page when it is reached
 
         def _rw_s(x):
             return '' if x is None or (isinstance(x, float) and pd.isna(x)) or x is pd.NaT else str(x).strip()
@@ -3764,7 +3771,7 @@ cells:
             except Exception:
                 return None
         wi_window_options = pd.DataFrame([{'value': wi_t('window.last_days', n=_d), 'label': wi_t('window.last_days', n=_d, count=_n)}
-                                          for _d in (30, 60, 90, 120) for _n in [_wi_wo_n(_d)] if _n is None or _n > 0], columns=['value', 'label'])
+                                          for _d in WIS_WINDOW_OPTIONS_DAYS for _n in [_wi_wo_n(_d)] if _n is None or _n > 0], columns=['value', 'label'])
   - cellType: INPUT
     cellId: 16488640-c4fd-49ed-bed5-a1bc1294f1c1 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Review window
@@ -3797,10 +3804,10 @@ cells:
         import hextoolkit
 
         WI_REQ_TABLE = 'HEX_DATA.__WORKER_INVESTIGATION.REQUESTS'
-        WI_REQ_DAYS = {wi_t('window.last_days', n=30): 30, wi_t('window.last_days', n=60): 60, wi_t('window.last_days', n=90): 90, wi_t('window.last_days', n=120): 120}
+        WI_REQ_DAYS = {wi_t('window.last_days', n=_wi_req_d): _wi_req_d for _wi_req_d in WIS_WINDOW_OPTIONS_DAYS}      # the choices come from the Settings component
 
         WI_PIPELINE_PROJECT = '01a233cd-4b50-709a-9960-ab00a4bec040'      # the private pipeline
-        WI_REQ_RECENT_MINUTES = 30
+        WI_REQ_RECENT_MINUTES = WIS_REQUEST_RECENT_MINUTES
         wi_dispatch_on = bool(str(globals().get('HEX_RUN_TOKEN') or '').strip())
 
         def _wi_req_dispatch():
@@ -3822,7 +3829,7 @@ cells:
         _wi_req_offered = [WI_REQ_DAYS[v] for v in wi_window_options['value'].tolist() if v in WI_REQ_DAYS]
         wi_request_days = WI_REQ_DAYS.get(wi_request_window)
         if wi_request_days not in _wi_req_offered:
-            wi_request_days = max(_wi_req_offered) if _wi_req_offered else 120
+            wi_request_days = max(_wi_req_offered) if _wi_req_offered else WIS_WINDOW_DEFAULT_DAYS
         wi_request_msg = ''
         try:      # completed tasks in the chosen window, from the SQL cell "LLM signals: work in window"; None (request allowed) when it could not be read
             _wi_req_work = wi_work_window.iloc[0]['n%d' % wi_request_days]
@@ -3974,11 +3981,11 @@ cells:
         from IPython.display import HTML, display
 
         # Minutes past each hour at which the private pipeline's schedules start (set up in the Hex UI on 2026-12-03). Change this when the schedules change.
-        WI_SCHEDULE_MINUTES = (0, 15, 30, 45)
-        WI_RUN_MINUTES = 15      # about how long a requested run takes
-        WI_DISPATCH_MINUTES = 10  # about how long a request takes when the app starts the run itself (one worker: 6 to 14 minutes, measured 2026-12-09)
-        WI_DISPATCH_GRACE = 5     # minutes after which a started run that has not taken the request is given up on: the ETA goes back to the schedule
-        WI_SCHEDULE_LAG = 5      # minutes after its slot by which a scheduled run has started (observed: 2 to 4)
+        WI_SCHEDULE_MINUTES = tuple(WIS_SCHEDULE_MINUTES)
+        WI_RUN_MINUTES = WIS_RUN_MINUTES      # about how long a requested run takes
+        WI_DISPATCH_MINUTES = WIS_DISPATCH_MINUTES  # about how long a request takes when the app starts the run itself (one worker: 6 to 14 minutes, measured 2026-12-09)
+        WI_DISPATCH_GRACE = WIS_DISPATCH_GRACE_MINUTES     # minutes after which a started run that has not taken the request is given up on: the ETA goes back to the schedule
+        WI_SCHEDULE_LAG = WIS_SCHEDULE_LAG_MINUTES      # minutes after its slot by which a scheduled run has started (observed: 2 to 4)
 
         def _wi_rs_v(r, k):
             x = r.get(k) if r is not None else None
@@ -4304,16 +4311,16 @@ cells:
             html = _chip(text, color, *tip)
             _chip_rank[html] = {RED: 0, YEL: 1}.get(color, 2)
             return html
-        if ratio_u is not None and ratio_u >= 0.5: chips.append(_chip_ranked(wi_t("chips.untrusted_input"), RED))
-        elif ratio_u is not None and ratio_u >= 0.25: chips.append(_chip_ranked(wi_t("chips.untrusted_input"), YEL))
+        if ratio_u is not None and ratio_u >= WIS_SHARE_RED: chips.append(_chip_ranked(wi_t("chips.untrusted_input"), RED))
+        elif ratio_u is not None and ratio_u >= WIS_SHARE_YELLOW: chips.append(_chip_ranked(wi_t("chips.untrusted_input"), YEL))
         # AI detection: mean review_kind 19 z-score (same source as the Overview AI card); 2.1-3 likely, > 3 very likely
         ai_z = _v(ai_scores, "z_avg")
-        if ai_z is not None and ai_z > 3: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
-        elif ai_z is not None and ai_z >= 2.1: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
+        if ai_z is not None and ai_z > WIS_Z_RED: chips.append(_chip_ranked(wi_t("chips.llm_very_likely"), RED))
+        elif ai_z is not None and ai_z >= WIS_Z_YELLOW: chips.append(_chip_ranked(wi_t("chips.llm_likely"), YEL))
         if ratio_p is not None:
             _ratio_p_tip = wi_t("chips.paste_signals.tip", analyzed=_ratio_p_analyzed, pct=round(100 * ratio_p))
-            if ratio_p >= 0.5: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
-            elif ratio_p >= 0.25: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
+            if ratio_p >= WIS_SHARE_RED: chips.append(_chip_ranked(wi_t("chips.paste_signals"), RED, _ratio_p_tip))
+            elif ratio_p >= WIS_SHARE_YELLOW: chips.append(_chip_ranked(wi_t("chips.paste_signals"), YEL, _ratio_p_tip))
 
         # Platform detector flags (all time, read live): a chip each when the autotyper or AI-agent detector ever fired.
         for _pf_col in ("autotyper", "ai_agent"):
@@ -4391,8 +4398,8 @@ cells:
         from html import escape
         from IPython.display import HTML, display
 
-        _ES_MAX_LINKS = 5      # example links per line
-        _ES_MAX_NAMES = 3      # project or team names spelled out per line
+        _ES_MAX_LINKS = WIS_EVIDENCE_MAX_LINKS      # example links per line
+        _ES_MAX_NAMES = WIS_EVIDENCE_MAX_NAMES      # project or team names spelled out per line
 
         def _es_df(x):
             return x if x is not None else pd.DataFrame()
@@ -4536,8 +4543,8 @@ cells:
         _es_z, _es_nresp, _es_cnt, _es_n3 = _es_num(ai_scores, 'z_avg'), _es_num(ai_scores, 'n_responses'), _es_num(ai_scores, 'n'), _es_num(ai_scores, 'n_3')
         _es_share3 = (_es_n3 / _es_cnt) if _es_cnt and _es_n3 is not None else None
         _es_ps = _es_df(project_scores)
-        _es_ps_hit = _es_ps[(_es_ps['scored'] >= 3) & (_es_ps['flagged'] / _es_ps['scored'] >= 0.5)] if len(_es_ps) else _es_ps
-        if (_es_z is not None and _es_z > 3) or (_es_share3 is not None and _es_share3 >= 0.5) or len(_es_ps_hit):
+        _es_ps_hit = _es_ps[(_es_ps['scored'] >= WIS_Z_PROJECT_MIN_SCORED) & (_es_ps['flagged'] / _es_ps['scored'] >= WIS_SHARE_RED)] if len(_es_ps) else _es_ps
+        if (_es_z is not None and _es_z > WIS_Z_RED) or (_es_share3 is not None and _es_share3 >= WIS_SHARE_RED) or len(_es_ps_hit):
             _es_pct3 = round(100 * _es_share3) if _es_share3 is not None else None
             _es_t = wi_t('summary.ai.detector', has_z=_es_z is not None, z=_es_z, n=int(_es_nresp or _es_cnt or 0), above3=_es_pct3 is not None, pct=_es_pct3)
             if len(_es_ps_hit):      # a second sentence
@@ -4546,10 +4553,10 @@ cells:
                 _es_t += ' ' + wi_t('summary.ai.projects_flagged', p=len(_es_psh), names=_es_psn, rest=_es_psr)
             _es_ai.append((_es_t, []))
         _es_rp, _es_rpn, _es_rpa = wi_paste_share(paste_signals, wi_verdict_evidence, wi_verdict_scope)      # the paste hits of the analysis once the worker is analyzed
-        if _es_rp is not None and _es_rp >= 0.5:
+        if _es_rp is not None and _es_rp >= WIS_SHARE_RED:
             _es_ai.append((wi_t('summary.ai.paste_hits' if _es_rpa else 'summary.ai.paste_signals', pct=round(100 * _es_rp), n=int(_es_rpn or 0)), []))
         _es_ru = _es_num(untrusted_input, 'untrusted_ratio')
-        if _es_ru is not None and _es_ru >= 0.5:
+        if _es_ru is not None and _es_ru >= WIS_SHARE_RED:
             _es_ai.append((wi_t('summary.ai.untrusted', pct=round(100 * _es_ru)), []))
         _es_auto = _es_num(platform_flags, 'autotyper_n')
         if _es_auto and not (len(_es_hits) and (_es_hits['kind'] == 'autotyper_flag').any()):

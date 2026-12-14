@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a266ff-d7be-7206-ad0b-5695b3bd79aa # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27507-1127-742e-861e-62cdb2567ef4 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: Private pipeline for the Worker Investigation app (request queue, per-worker evidence tables). Not for sharing.
   projectId: 01a233cd-4b50-709a-9960-ab00a4bec040 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation – pipeline (private)
@@ -36,6 +36,13 @@ sharedAssets:
     - dataConnectionId: 89de9e7e-05af-492c-a9cd-a4495246b880 # Snowflake (snowflake)
   externalFileIntegrations: []
 cells:
+  - cellType: COMPONENT_IMPORT
+    cellId: ec64240f-d535-401a-b48f-0c0fecbdb3ad # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellLabel: "Worker Investigation: Settings"
+    config:
+      component:
+        id: 01a274bd-3a4f-774d-b561-2093863dbe48
+        version: "7"
   - cellType: MARKDOWN
     cellId: 9dc2a559-a0af-4f89-b608-7a38373531f4 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: Overview
@@ -87,6 +94,7 @@ cells:
       source: |
         from datetime import datetime, timezone
 
+        # The numbers below that are set to a WIS_ name come from the component "Worker Investigation: Settings" (imported as this project's first cell): change them there.
         MODEL = 'jev-latest'             # Surge LLM proxy decision model (TypeSafe Jev)
         PROMPT_VERSION = 'jev-v3'        # paste-label prompt (unchanged in stage 7, so the label cache stays valid)
         CONTEXT_PROMPT_VERSION = 'jev-v4'  # field context (purpose + AI rule over instructions AND every item text, as of submission) and the leg (ii) "conforms" call
@@ -95,16 +103,16 @@ cells:
         DETECTOR_VERSION = 'detector-v1'  # version of the mapping from the detector's labels to this pipeline's purpose and rule; rows are stored in FIELD_PURPOSE under it
         FIELD_RULE_VERSION = DETECTOR_VERSION if FIELD_RULE_SOURCE == 'detector' else CONTEXT_PROMPT_VERSION   # the FIELD_PURPOSE / FIELD_CONTEXT version the views read
         DETECTOR_URL = 'https://surge-ai-stef-dev--llm-detector-platform-field-labels.us-east.modal.run/'   # GET ?project_id=...; needs the project secrets TEXT_SCORE_TOKEN_ID / TEXT_SCORE_TOKEN_SECRET
-        DETECTOR_REFRESH_HOURS = 24      # a project's mirrored labels are asked again after this many hours (FORCE_RERUN asks again now)
+        DETECTOR_REFRESH_HOURS = WIS_DETECTOR_REFRESH_HOURS   # a project's mirrored labels are asked again after this many hours (FORCE_RERUN asks again now)
         # TEMPORARY local overrides of a field's purpose, for gaps in the detector's labels. Empty by default; every entry should say why and when it can go.
         # Applied only where the detector says the worker writes the field. Rows carry PURPOSE_SOURCE = 'override' and the reason in PURPOSE_BASIS; STATUS.FIELD_PURPOSE_OVERRIDE_ROWS counts them. To undo: empty this list and run all.
         FIELD_PURPOSE_OVERRIDES = [
         ]
-        DAILY_SPEND_CAP_USD = 100.0      # estimated spend per UTC day (RUN_LEDGER) at which inference stops for the rest of the day (Ruben, 2026-12-10: headroom for bulk requests; before: 20)
+        DAILY_SPEND_CAP_USD = WIS_DAILY_SPEND_CAP_USD   # estimated spend per UTC day (RUN_LEDGER) at which inference stops for the rest of the day (Ruben, 2026-12-10: headroom for bulk requests; before: 20)
         RUN_INFERENCE_SETTING = True      # the switch. RUN_INFERENCE (what the cells read) is this AND the daily cap not reached AND the run not idle; it is set at the end of this cell. False: no cell calls the proxy and no ledger spend row is written; every Jev step still completes on whatever is cached and counts what it skipped in INFERENCE_SKIPPED
         FORCE_RERUN = False              # True: delete this MODEL + version cache rows and ask everything again
         FORCE_REBUILD = False            # True: rebuild every per-worker table even if it was built recently with the same workers, SQL and window
-        REBUILD_AFTER_MINUTES = 60       # a per-worker table built less than this many minutes ago with the same workers, SQL and window is not rebuilt (see BUILD_STATE); 0 always rebuilds
+        REBUILD_AFTER_MINUTES = WIS_REBUILD_AFTER_MINUTES   # a per-worker table built less than this many minutes ago with the same workers, SQL and window is not rebuilt (see BUILD_STATE); 0 always rebuilds
         RUN_ID = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + __import__('uuid').uuid4().hex[:4]      # start time (UTC) plus four random characters: the app can start a run at any moment, so two runs may start in the same second
         try:
             WI_DISPATCHED = (hex_run_context == 'api-triggered')      # True: the app started this run for a request just made (see the request queue block below)
@@ -113,36 +121,36 @@ cells:
         MANUAL_WORKER_EUIDS = []         # HAND RUNS ONLY: workers to build or refresh now, with MANUAL_WINDOW_END / MANUAL_WINDOW_DAYS; pending requests are then left alone. Keep EMPTY in the published version:
                                          # with it empty the run takes its workers and window from the REQUESTS table (see the request queue block below), or does nothing when no request is pending.
                                          # WORKER_EUIDS (what the cells read) is set at the end of this cell; other workers' rows are left alone
-        REQUEST_STALE_MINUTES = 45       # a request still 'running' this long after it was claimed is taken to belong to a run that died: back to pending once, then failed
-        REQUEST_MAX_ATTEMPTS = 2         # how many runs may claim one request
-        REQUEST_MAX_WINDOW_DAYS = 120    # a request for a longer window is failed with a message
-        REQUEST_MAX_WORKERS_PER_RUN = 3  # a run claims at most this many workers, so it stays under REQUEST_STALE_MINUTES (Ruben, 2026-12-10: 3, because the apps now default to a 120-day window; 5 workers took 36 minutes at 120 days and 14 at 30 days); the rest wait for the next run
-        REQUEST_MAX_PARALLEL_RUNS = 2    # a run that finishes while people's requests are still waiting starts the next run itself, unless this many other runs are already analyzing
+        REQUEST_STALE_MINUTES = WIS_REQUEST_STALE_MINUTES   # a request still 'running' this long after it was claimed is taken to belong to a run that died: back to pending once, then failed
+        REQUEST_MAX_ATTEMPTS = WIS_REQUEST_MAX_ATTEMPTS   # how many runs may claim one request
+        REQUEST_MAX_WINDOW_DAYS = WIS_WINDOW_MAX_DAYS   # a request for a longer window is failed with a message
+        REQUEST_MAX_WORKERS_PER_RUN = WIS_RUN_MAX_WORKERS   # a run claims at most this many workers, so it stays under REQUEST_STALE_MINUTES (Ruben, 2026-12-10: 3, because the apps now default to a 120-day window; 5 workers took 36 minutes at 120 days and 14 at 30 days); the rest wait for the next run
+        REQUEST_MAX_PARALLEL_RUNS = WIS_RUN_MAX_PARALLEL   # a run that finishes while people's requests are still waiting starts the next run itself, unless this many other runs are already analyzing
         WI_PIPELINE_PROJECT = '01a233cd-4b50-709a-9960-ab00a4bec040'   # this project: the run started for the requests still waiting (project secret HEX_RUN_TOKEN; without it they wait for the next scheduled run)
         ENQUEUE_REQUESTS = []            # HAND TESTS ONLY: (worker, window start 'YYYY-MM-DD' or None, window end or None) rows written to REQUESTS as pending at the start of this run. Keep EMPTY in the published version
         HOT_LIST_ENABLED = True          # hot list (Ruben, 2026-12-04): the top workers by average AI-detection z-score are saved once per UTC day (table HOT_LIST) and kept analyzed through the request queue. False: no list, no automatic requests
-        HOT_LIST_SIZE = 50               # how many workers the list holds
-        HOT_MIN_WORKED_USD = 1000        # floor: paid plus pending earnings, all time, in dollars (work done, whether or not it has been paid out yet)
-        HOT_MIN_SCORED = 3               # at least this many responses with an AI-detection z-score
-        HOT_RECENT_DAYS = 30             # a submission within this many days (the default review window, so a listed worker can be analyzed)
-        HOT_AUTO_PER_RUN = 5             # at most this many automatic requests waiting or running at once, so a run stays short; a person's requests are not counted and go first
-        HOT_REFRESH_HOURS = 24           # a list member is analyzed again when the last analysis is older than this AND the worker has submitted since, or when its analysis covers fewer days than MANUAL_WINDOW_DAYS (Ruben, 2026-12-11); also the gap between two automatic requests for one worker
+        HOT_LIST_SIZE = WIS_HOT_LIST_SIZE   # how many workers the list holds
+        HOT_MIN_WORKED_USD = WIS_HOT_MIN_WORKED_USD   # floor: paid plus pending earnings, all time, in dollars (work done, whether or not it has been paid out yet)
+        HOT_MIN_SCORED = WIS_HOT_MIN_SCORED   # at least this many responses with an AI-detection z-score
+        HOT_RECENT_DAYS = WIS_HOT_RECENT_DAYS   # a submission within this many days (the default review window, so a listed worker can be analyzed)
+        HOT_AUTO_PER_RUN = WIS_HOT_AUTO_PER_RUN   # at most this many automatic requests waiting or running at once, so a run stays short; a person's requests are not counted and go first
+        HOT_REFRESH_HOURS = WIS_HOT_REFRESH_HOURS   # a list member is analyzed again when the last analysis is older than this AND the worker has submitted since, or when its analysis covers fewer days than MANUAL_WINDOW_DAYS (Ruben, 2026-12-11); also the gap between two automatic requests for one worker
         HOT_REQUESTED_BY = 'hot list (automatic)'   # REQUESTED_BY on the automatic requests
-        MAX_WORKERS = 6                  # concurrent proxy calls (the model allows 10)
+        MAX_WORKERS = WIS_LLM_MAX_PARALLEL_CALLS   # concurrent proxy calls (the model allows 10)
         LLM_URL = 'https://app-llmproxy.surgehq.ai/api/llm_proxy/typesafe/v1/systemone'
 
         MANUAL_WINDOW_END = datetime.now(timezone.utc).strftime('%Y-%m-%d')   # hand runs: 'YYYY-MM-DD'; the review window is the WINDOW_DAYS days ending at the END of this date (default today). Requested runs take both dates from the request. WINDOW_END / WINDOW_DAYS (what the cells read) are set at the end of this cell
         # Scope (method: delivered work = statuses 2/5/7, rejected = 9; the review window is on completed_at)
-        MANUAL_WINDOW_DAYS = 120         # hand runs, the hot list's automatic requests, and the default for a request without dates: review window length, days, on completed_at (Ruben, 2026-12-10: 120, the apps' default; before: 30)
-        SCAN_BOUND_DAYS_MIN = 90         # SCAN_BOUND_DAYS (set at the end of this cell) is the larger of this and WINDOW_DAYS + 60
+        MANUAL_WINDOW_DAYS = WIS_WINDOW_DEFAULT_DAYS   # hand runs, the hot list's automatic requests, and the default for a request without dates: review window length, days, on completed_at (Ruben, 2026-12-10: 120, the apps' default; before: 30)
+        SCAN_BOUND_DAYS_MIN = WIS_SCAN_BOUND_MIN_DAYS   # SCAN_BOUND_DAYS (set at the end of this cell) is the larger of this and WINDOW_DAYS + WIS_SCAN_BOUND_EXTRA_DAYS
         DELIVERED_STATUSES = (2, 5, 7)
         REJECTED_STATUSES = (9,)
         # Text caps
-        LOG_TEXT_CAP = 5000              # the copy/paste log stores at most this many characters per event
-        ROOT_LABEL_MAX_CHARS = 20000     # delivered root text sent to the nomination (label) call is cut here (flagged when cut)
-        CONFORMS_ARTIFACT_MAX_CHARS = 4000   # artifact text sent to the leg (ii) "conforms" call
-        CONFORMS_DELIVERED_MAX_CHARS = 12000 # delivered root text sent to the leg (ii) "conforms" call
-        ITEM_TEXT_MAX_CHARS = 1500       # per item, text shown to the field-rule question
+        LOG_TEXT_CAP = WIS_LOG_TEXT_CAP  # the copy/paste log stores at most this many characters per event
+        ROOT_LABEL_MAX_CHARS = WIS_ROOT_LABEL_MAX_CHARS   # delivered root text sent to the nomination (label) call is cut here (flagged when cut)
+        CONFORMS_ARTIFACT_MAX_CHARS = WIS_CONFORMS_ARTIFACT_MAX_CHARS   # artifact text sent to the leg (ii) "conforms" call
+        CONFORMS_DELIVERED_MAX_CHARS = WIS_CONFORMS_DELIVERED_MAX_CHARS   # delivered root text sent to the leg (ii) "conforms" call
+        ITEM_TEXT_MAX_CHARS = WIS_ITEM_TEXT_MAX_CHARS   # per item, text shown to the field-rule question
         ITEMS_SECTION_MAX_CHARS = 2000000  # all item texts together in the field-rule question; effectively no cut, because long rule text is now asked in parts (flagged if ever cut)
 
         # ---- Request queue (stage 11) --------------------------------------------------------------------------------------------------------
@@ -315,7 +323,7 @@ cells:
                 WORKER_EUIDS = []
                 WINDOW_END, WINDOW_DAYS = MANUAL_WINDOW_END, int(MANUAL_WINDOW_DAYS)
         WI_IDLE = (WI_RUN_MODE == 'idle')    # True: nothing to analyse; every later code cell skips itself
-        SCAN_BOUND_DAYS = max(int(SCAN_BOUND_DAYS_MIN), int(WINDOW_DAYS) + 60)   # TASK_RESPONSES is only pruned on CREATED_AT: every scan is bounded by it (must be >= WINDOW_DAYS)
+        SCAN_BOUND_DAYS = max(int(SCAN_BOUND_DAYS_MIN), int(WINDOW_DAYS) + int(WIS_SCAN_BOUND_EXTRA_DAYS))   # TASK_RESPONSES is only pruned on CREATED_AT: every scan is bounded by it (must be >= WINDOW_DAYS)
 
         # ---- Daily spend cap -------------------------------------------------------------------------------------------------------------------
         # Estimated spend so far today (UTC) comes from RUN_LEDGER. At or above DAILY_SPEND_CAP_USD, inference is off for this run: the Jev steps complete on what is cached,
@@ -1240,11 +1248,11 @@ cells:
             # burst-anchored placement, the per-task reconstruction and the named hold-credit mechanisms (only the mechanical half of the hold check is here).
             import datetime as _tm_dtmod    # not "import datetime": that would shadow the datetime class from Settings, which the ledger helper uses (broke every run with inference on)
 
-            TIME_GATE_H = 24                      # reporting unlocks for about 24 h after a submission on the same project
-            TIME_SCREEN_RATIO, TIME_SCREEN_SLACK_H = 1.05, 0.5     # the skill's screening line: 1.05 x windows + 0.5 h (a label there; here it separates tiers)
+            TIME_GATE_H = WIS_TIME_GATE_HOURS     # reporting unlocks for about 24 h after a submission on the same project
+            TIME_SCREEN_RATIO, TIME_SCREEN_SLACK_H = WIS_TIME_SCREEN_RATIO, WIS_TIME_SCREEN_SLACK_HOURS     # the skill's screening line: 1.05 x windows + 0.5 h (a label there; here it separates tiers)
             TIME_BATCH_GAP_MIN, TIME_BATCH_MIN, TIME_BATCH_TOL_MIN, TIME_BATCH_TOL_FRAC, TIME_BATCH_MIN_MATCHED = 10, 3, 3.0, 0.10, 0.8
-            TIME_STRETCH_LENGTHS_H = (48, 72, 96, 120, 144, 168)
-            TIME_REPORT_GRACE_DAYS = 7            # reports filed up to a week after the window end are read (filing is routinely late)
+            TIME_STRETCH_LENGTHS_H = tuple(WIS_TIME_STRETCH_HOURS)
+            TIME_REPORT_GRACE_DAYS = WIS_TIME_REPORT_GRACE_DAYS   # reports filed up to a week after the window end are read (filing is routinely late)
 
             WI_SQL_TIME_REPORTS = """
         WITH u AS (SELECT ID AS USER_ID, UPPER(EUID) AS EUID FROM FIVETRAN_DATABASE.POSTGRES_RDS_PUBLIC.USERS WHERE UPPER(EUID) IN (__EUIDS__))
@@ -2380,7 +2388,7 @@ cells:
             # a capped paste is measured on its stored prefix only (PREFIX_ONLY), and a capped length is never read as a shortfall.
             import html as rt_html
             RT_TAG, RT_WS = re.compile(r'<[^>]+>'), re.compile(r'\s+')
-            RT_PASTE_CAP, RT_FINAL_CAP, RT_MIN_RUN, RT_MAX_STARTS, RT_CHUNK_N, RT_CHUNK_LEN, RT_HOLD_MIN_PCT = 4000, 20000, 3, 8, 12, 24, 40.0
+            RT_PASTE_CAP, RT_FINAL_CAP, RT_MIN_RUN, RT_MAX_STARTS, RT_CHUNK_N, RT_CHUNK_LEN, RT_HOLD_MIN_PCT = 4000, 20000, 3, 8, 12, 24, float(WIS_PASTE_HOLD_MIN_PCT)
 
             def rt_norm(s):
                 if not isinstance(s, str) or not s:
@@ -2510,7 +2518,7 @@ cells:
             # a non-none label at confidence >= 0.6, a destination field that is not app-filled / not AI output and whose rule is disallowed (explicit or default), a delivered root text for that field,
             # and no recurrence yet (a recurring artifact already has leg (ii)). Key: (sha of the artifact text, sha of the delivered text) + model + CONFORMS_PROMPT_VERSION: each distinct pair is asked once.
             # Root-text candidates have no conforms question (the artifact IS the delivered text): they can only meet leg (ii) by recurrence.
-            CF_MIN_LABEL_CONF = 0.6
+            CF_MIN_LABEL_CONF = WIS_PASTE_LABEL_MIN_CONFIDENCE
             if FORCE_RERUN:
                 wi_dc.query("DELETE FROM %s.ARTIFACT_CONFORMS WHERE MODEL = %s AND PROMPT_VERSION = %s" % (WI_SCHEMA, wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION)))
             # Scope: every analysed worker, not only this run's (the cache is keyed by the two texts, and the views read one answer set for everyone), like the labels cell.
@@ -2700,13 +2708,13 @@ cells:
           CASE WHEN g.FIELD_PURPOSE = 'ai_output' OR g.FIELD_APP_FILLED THEN 'set aside: field holds AI output or is app-filled'
                WHEN g.RULE_STATE = 'allowed' THEN 'set aside: AI allowed in this field'
                WHEN g.RULE_STATE IS NULL THEN 'unresolved: no field rule yet'
-               WHEN COALESCE(g.LABEL_CONFIDENCE, 0) < 0.6 THEN 'weak (low confidence)'
+               WHEN COALESCE(g.LABEL_CONFIDENCE, 0) < __MINCONF__ THEN 'weak (low confidence)'
                WHEN (COALESCE(g.CONFORMS_NOUL, 0) >= 0.8) OR g.RECURS_ACROSS_TASKS THEN 'direct evidence (both legs, disallowed field)'
                ELSE 'lead (one leg)' END AS LEAD_STATUS,
           LEFT(REGEXP_REPLACE(g.ARTIFACT_TEXT, '[[:space:]]+', ' '), 300) AS TEXT_300,
           IFF(g.SOURCE = 'paste', IFF(COALESCE(g.PASTE_VERBATIM_IN_ROOT, FALSE), 'paste_and_root', 'paste'), 'root') AS LEG_I_WHERE_CODE      -- LEG_I_WHERE as a code (wording step 3: the app words it)
         FROM g
-        """),
+        """.replace('__MINCONF__', repr(float(WIS_PASTE_LABEL_MIN_CONFIDENCE)))),
                 ('PASTE_LEADS', """
         CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.PASTE_LEADS AS
         SELECT EUID, TASK_RESPONSE_ID, PROJECT_ID, PROJECT_NAME, EVENT_INDEX, EVENT_TIME, FIELD_LABEL, FIELD_PURPOSE, FIELD_PURPOSE_CONFIDENCE, STATED_RULE, RULE_STATE, RULE_BASIS, EFFECTIVE_RULE,
@@ -3130,7 +3138,7 @@ cells:
         # EVIDENCE_T (2026-12-08): a table copy of the EVIDENCE view, which the app reads instead of the view (the view takes 10 to 14 s to compile on every read; every
         # table it reads is written by this pipeline, so the copy is exact as of the run). Replaced whole (in one statement; rows of workers another run is rebuilding are carried over), then EVIDENCE_T_STAMP (one row) is replaced: the app uses the
         # stamp as its cache key, so its queries read again only after a run has written. Called here before the requests are marked done, and by the last cell of the run.
-        EVIDENCE_BUSY_MINUTES = 30      # see wi_evidence_table_refresh: runs can overlap since the app starts runs itself (2026-12-09)
+        EVIDENCE_BUSY_MINUTES = WIS_EVIDENCE_BUSY_MINUTES   # see wi_evidence_table_refresh: runs can overlap since the app starts runs itself (2026-12-09)
         def wi_evidence_table_refresh(step):
             import time as _et_time
             _et_t0 = _et_time.time()
@@ -3678,19 +3686,19 @@ cells:
         # The project secret DATADOG_TOKEN is never printed or stored; error text is masked. This cell never fails the run: every error ends up in DD_WORKER.NOTE or DD_RUN_LOG.
         # It runs after the request queue is finished, so a slow Datadog never delays an analysis; the app shows Datadog data when it arrives.
         DD_ENABLED = True
-        DD_DAYS = 30                  # Datadog keeps recordings about 30 days
-        DD_BACKFILL_MIN_AGE_MINUTES = 30   # backfill leaves a worker analyzed less than this long ago to the run that analyzed them (runs can overlap; two runs must not write one worker's Datadog rows). A run the app started does no backfill
-        DD_BACKFILL_PER_RUN = 6       # analysed workers without Datadog rows for their latest analysis that one run picks up (idle runs included)
-        DD_ERROR_RETRY_HOURS = 6      # backfill tries a worker again this long after an attempt that ended in an error (a connection error must not leave a worker without Datadog data until the next analysis; Ruben, 2026-12-09)
-        DD_REPLAY_MAX_VIEWS = 10      # recordings read per worker
-        DD_REPLAY_MIN_SECONDS = 120   # a view shorter than this is not worth a recording read
-        DD_REPLAY_MAX_BYTES = 80 * 1024 * 1024   # a larger recording is skipped (noted)
-        DD_BUDGET_SECONDS = 480       # the cell stops starting new work after this long; what is left is picked up by a later run
+        DD_DAYS = WIS_DD_DAYS         # Datadog keeps recordings about 30 days
+        DD_BACKFILL_MIN_AGE_MINUTES = WIS_DD_BACKFILL_MIN_AGE_MINUTES   # backfill leaves a worker analyzed less than this long ago to the run that analyzed them (runs can overlap; two runs must not write one worker's Datadog rows). A run the app started does no backfill
+        DD_BACKFILL_PER_RUN = WIS_DD_BACKFILL_PER_RUN   # analysed workers without Datadog rows for their latest analysis that one run picks up (idle runs included)
+        DD_ERROR_RETRY_HOURS = WIS_DD_ERROR_RETRY_HOURS   # backfill tries a worker again this long after an attempt that ended in an error (a connection error must not leave a worker without Datadog data until the next analysis; Ruben, 2026-12-09)
+        DD_REPLAY_MAX_VIEWS = WIS_DD_REPLAY_MAX_VIEWS   # recordings read per worker
+        DD_REPLAY_MIN_SECONDS = WIS_DD_REPLAY_MIN_SECONDS   # a view shorter than this is not worth a recording read
+        DD_REPLAY_MAX_BYTES = WIS_DD_REPLAY_MAX_MB * 1024 * 1024   # a larger recording is skipped (noted)
+        DD_BUDGET_SECONDS = WIS_DD_BUDGET_SECONDS   # the cell stops starting new work after this long; what is left is picked up by a later run
         DD_MAX_PAGES = 20             # pages of 1,000 events per search
-        DD_FAST_CPM = 300             # a long field typed with no pause over 5 seconds is flagged only at this many characters a minute or more (slower reads as ordinary typing; Ruben, 2026-12-07)
-        DD_MACHINE_SHARE = 0.02       # machine-speed keystrokes are flagged at 50 or more AND this share of the typed keystrokes (a handful among thousands is key rollover)
-        DD_UNEXPLAINED_MIN = 500      # characters that reached one field with no keystroke and no recorded paste (the skill's text-arrival threshold)
-        DD_RT_GAP_MS, DD_RT_MIN_COPY, DD_RT_SIM_HI = 180 * 1000, 40, 0.97   # typed round trip: the skill's window, shortest copy and similarity ceiling (llm_signals.py)
+        DD_FAST_CPM = WIS_DD_FAST_CPM # a long field typed with no pause over 5 seconds is flagged only at this many characters a minute or more (slower reads as ordinary typing; Ruben, 2026-12-07)
+        DD_MACHINE_SHARE = WIS_DD_MACHINE_SHARE   # machine-speed keystrokes are flagged at 50 or more AND this share of the typed keystrokes (a handful among thousands is key rollover)
+        DD_UNEXPLAINED_MIN = WIS_DD_UNEXPLAINED_MIN_CHARS   # characters that reached one field with no keystroke and no recorded paste (the skill's text-arrival threshold)
+        DD_RT_GAP_MS, DD_RT_MIN_COPY, DD_RT_SIM_HI = WIS_DD_ROUNDTRIP_GAP_SECONDS * 1000, WIS_DD_ROUNDTRIP_MIN_COPY_CHARS, WIS_DD_ROUNDTRIP_MAX_SIMILARITY   # typed round trip: the skill's window, shortest copy and similarity ceiling (llm_signals.py)
         DD_VERSION = 'v6'             # raise to have every analysed worker read again
         DD_API = 'https://api.datadoghq.com'
         DD_APP = 'https://app.datadoghq.com'
@@ -4500,14 +4508,14 @@ cells:
         # tasks were not all read is continued by the next run. Never fails the run.
         EX_ENABLED = True
         EX_VERSION = 'v4'              # raise to have every worker judged again
-        EX_MIN_MINUTES = 20            # billed minutes before the exposure that make a row a finding (the skill's banked cases start at 21)
-        EX_BUDGET_SECONDS = 240
-        EX_WORKERS_PER_RUN = 8
-        EX_FETCH_PER_WORKER = 10       # recordings fetched per worker per run
-        EX_VIEWS_PER_TASK = 4          # a task with more views to read than this is left unresolved
-        EX_COVERAGE_MIN = 0.9
-        EX_RETENTION_DAYS = 29         # Datadog keeps recordings about 30 days
-        EX_MAX_BYTES = 80 * 1024 * 1024
+        EX_MIN_MINUTES = WIS_EX_MIN_MINUTES   # billed minutes before the exposure that make a row a finding (the skill's banked cases start at 21)
+        EX_BUDGET_SECONDS = WIS_EX_BUDGET_SECONDS
+        EX_WORKERS_PER_RUN = WIS_EX_WORKERS_PER_RUN
+        EX_FETCH_PER_WORKER = WIS_EX_FETCH_PER_WORKER   # recordings fetched per worker per run
+        EX_VIEWS_PER_TASK = WIS_EX_VIEWS_PER_TASK   # a task with more views to read than this is left unresolved
+        EX_COVERAGE_MIN = WIS_EX_COVERAGE_MIN
+        EX_RETENTION_DAYS = WIS_EX_RETENTION_DAYS   # Datadog keeps recordings about 30 days
+        EX_MAX_BYTES = WIS_DD_REPLAY_MAX_MB * 1024 * 1024
         import base64 as _ex_b64, zlib as _ex_zlib, os as _ex_os, sys as _ex_sys, tempfile as _ex_tempfile, importlib as _ex_importlib, json as _ex_json, re as _ex_re, time as _ex_time, contextlib as _ex_ctx, io as _ex_io
         import pandas as pd
         _ex_dep = wi_done_gated        # runs after the Datadog and gated-input steps
@@ -4575,7 +4583,7 @@ cells:
 
         _EX_PLAIN = _ex_re.compile(r"[A-Za-z0-9 ,.;:'\"?!%$()-]{60,}")
         EX_NEEDLES_MAX = 16            # pieces of material text tried per task
-        EX_MATERIAL_MIN = 300          # characters of text a task must carry to count as material-bearing
+        EX_MATERIAL_MIN = WIS_EX_MATERIAL_MIN_CHARS   # characters of text a task must carry to count as material-bearing
         _EX_UUID = _ex_re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
         def _ex_parent(data):

@@ -1,0 +1,5 @@
+# Cell 1: Worker Investigation: Settings
+# type COMPONENT_IMPORT, cellId ec64240f-d535-401a-b48f-0c0fecbdb3ad
+component:
+  id: 01a274bd-3a4f-774d-b561-2093863dbe48
+  version: '7'

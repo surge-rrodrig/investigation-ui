@@ -388,14 +388,14 @@ def _es_sheet():
     """The AI-use lines only, for one spreadsheet cell (no tag, worker, earnings or other sections): the HTML and its plain text, or two empty texts when there is no
     AI-use line. The HTML is a table of one cell with its lines separated by line breaks, because a spreadsheet gives every paragraph and list item a row of its own.
     The lines start with a bullet character: a cell that starts with a dash can be read as a formula. It is pasted with the cell selected: a paste while typing in a
-    cell is always plain text."""
+    cell is always plain text. The cell's style asks for wrapped text, as Google Sheets writes it for a wrapped cell: without it the paste sets the cell to overflow."""
     if not _es_ai:
         return '', ''
     def b(t):
         return re.sub(r'\*\*(.+?)\*\*', r'<span style="font-weight:bold">\1</span>', escape(t))
     def lk(links):
         return (' ' + ', '.join('<a href="%s">#%d</a>' % (escape(u), i + 1) for i, u in enumerate(links))) if links else ''
-    return ('<table><tbody><tr><td>%s</td></tr></tbody></table>' % '<br>'.join('\u2022 ' + b(t) + lk(l) for t, l in _es_ai),
+    return ('<table><tbody><tr><td style="white-space:normal;word-wrap:break-word;wrap-strategy:4">%s</td></tr></tbody></table>' % '<br>'.join('\u2022 ' + b(t) + lk(l) for t, l in _es_ai),
             '\n'.join('\u2022 ' + _es_nob(t) for t, l in _es_ai))
 
 if _es_secs and _es_euid:

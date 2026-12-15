@@ -63,7 +63,7 @@ def _sw_summary(evidence, scope, g, e, ratios, admin, ident):
     if not html:
         return ''
     euid = str(ident.iloc[0]['euid'])
-    for token in ('es-copy', 'es-b-md', 'es-b-txt', 'es-msg', 'es-t-md', 'es-t-txt', 'es-fb'):
+    for token in ('es-copy', 'es-b-md', 'es-b-rich', 'es-b-sheet', 'es-msg', 'es-t-md', 'es-t-rich', 'es-t-sheet', 'es-t-sheet-txt', 'es-t-txt', 'es-fb'):
         html = html.replace('"%s"' % token, '"%s-%s"' % (token, euid))
     return '<div style="margin-top:10px">%s</div>' % html
 

@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a27a46-77e8-7567-ae5a-d0a86781048b # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27abe-9dbf-76c9-83a7-da1058e8e2ee # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -1332,7 +1332,7 @@ cells:
                 t = int(pd.Timestamp(r['event_at']).timestamp() * 1000)
                 for v in u[1]:
                     if v.get('a') is not None and v['a'] - 5000 <= t <= v['a'] + float(v.get('d') or 0) * 1000 + 5000:
-                        url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&ts=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
+                        url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&from=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
                         break
             except Exception:
                 pass
@@ -1591,7 +1591,7 @@ cells:
             """Link to a recording; with ts (epoch milliseconds) it opens at that moment."""
             if sid is None or vid is None or pd.isna(sid) or pd.isna(vid):
                 return ''
-            return '<a href="%s" target="_blank" style="color:#60a5fa;font-size:13px">%s &rarr;</a>' % (escape(_DC_REPLAY % (sid, vid) + (('&ts=%d' % int(ts)) if ts else '')), text)
+            return '<a href="%s" target="_blank" style="color:#60a5fa;font-size:13px">%s &rarr;</a>' % (escape(_DC_REPLAY % (sid, vid) + (('&from=%d' % int(ts)) if ts else '')), text)
 
         _dc_html = ''
         if len(_dc_w):
@@ -4631,7 +4631,7 @@ cells:
                 for _, r in _es_ddr.iterrows():
                     _es_ddm = [x for x in (_es_ddj.loads(r['flags']) if isinstance(r.get('flags'), str) else []) if x.get('code') == _es_ddc]
                     if _es_ddm:
-                        _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&ts=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
+                        _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&from=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
                 _es_ddl = _es_ddl[:_ES_MAX_LINKS]
                 _es_ddt = str(_es_ddf.get('text') or '')
                 _es_ddk = wi_tk(_es_ddf.get('key'), _es_ddf.get('args')) if _es_ddf.get('key') else None      # the flag's sentence from the catalog (wording step 3), without its period

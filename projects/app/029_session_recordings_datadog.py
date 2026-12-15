@@ -41,7 +41,7 @@ def _dc_link(sid, vid, text=wi_t('verdict.rec.open', at_point=False), ts=None):
     """Link to a recording; with ts (epoch milliseconds) it opens at that moment."""
     if sid is None or vid is None or pd.isna(sid) or pd.isna(vid):
         return ''
-    return '<a href="%s" target="_blank" style="color:#60a5fa;font-size:13px">%s &rarr;</a>' % (escape(_DC_REPLAY % (sid, vid) + (('&ts=%d' % int(ts)) if ts else '')), text)
+    return '<a href="%s" target="_blank" style="color:#60a5fa;font-size:13px">%s &rarr;</a>' % (escape(_DC_REPLAY % (sid, vid) + (('&from=%d' % int(ts)) if ts else '')), text)
 
 _dc_html = ''
 if len(_dc_w):

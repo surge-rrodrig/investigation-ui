@@ -313,7 +313,8 @@ else:
             "%s, f.value:iid::string, %s, %s, f.value:field::string, %s, f.value:q::string, f.value:purpose::string, f.value:pconf::float, f.value:pprobs, f.value:served::string, f.value:pt::number, f.value:ct::number, f.value:raw::string, "
             "%s, CURRENT_TIMESTAMP(), f.value:rule::string, f.value:rconf::float, f.value:rprobs, f.value:basis::string, f.value:eff::string, %s, f.value:noinst::boolean, f.value:pbasis::string, "
             "f.value:rule_state::string, %s, f.value:psource::string, f.value:reasons::string, f.value:deliv::boolean, f.value:conflict::boolean"
-            % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['sha']), wi_sqlstr(p['rule_sha'])), _r['rows'], chunk=20)
+            % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['sha']), wi_sqlstr(p['rule_sha'])), _r['rows'], chunk=20,      # two runs can both delete and then both insert: the second insert finds the rows and adds nothing
+            unless="t.PROJECT_ID = %s AND t.DEST_ITEM_ID = f.value:iid::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s AND t.RULE_TEXT_SHA256 = %s" % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['rule_sha'])))
         wi_insert_json('FIELD_CONTEXT',
             'PROJECT_ID, CONTEXT_SHA256, MODEL, PROMPT_VERSION, PROJECT_NAME, INSTRUCTIONS_CHARS, INSTRUCTIONS_USED_CHARS, TRUNCATED, FIELDS_TEXT_CHARS, NO_INSTRUCTIONS, FIELDS_ASKED, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, RUN_ID, LABELLED_AT, SERVED_MODEL, '
             'RULE_TEXT_SHA256, ITEM_TEXTS_COUNT, ITEM_TEXTS_CHARS, ITEM_TEXTS_USED_CHARS, ITEM_TEXTS_TRUNCATED',
@@ -321,7 +322,8 @@ else:
             "%s, f.value:n_it::number, f.value:it_total::number, f.value:it_used::number, f.value:it_trunc::boolean"
             % (wi_sqlstr(p['pid']), wi_sqlstr(p['sha']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['rule_sha'])),
             [{'ichars': len(p['instr']), 'used': ctx['used'], 'trunc': ctx['trunc'], 'ftchars': len(p['ft']), 'noinst': ctx['noinst'], 'fields': '\n'.join(it['f'] for it in p['items']),
-              'raw': ctx['raw'], 'pt': ctx['pt'], 'ct': ctx['ct'], 'served': ctx['served'], 'n_it': p['n_it'], 'it_total': p['it_total'], 'it_used': p['it_used'], 'it_trunc': p['it_trunc']}])
+              'raw': ctx['raw'], 'pt': ctx['pt'], 'ct': ctx['ct'], 'served': ctx['served'], 'n_it': p['n_it'], 'it_total': p['it_total'], 'it_used': p['it_used'], 'it_trunc': p['it_trunc']}],
+            unless="t.PROJECT_ID = %s AND t.MODEL = %s AND t.PROMPT_VERSION = %s AND t.RULE_TEXT_SHA256 = %s" % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['rule_sha'])))
 
     wi_write_ledger('field_context', len(_fc_projects), _fc_calls, _fc_hits, _fc_err, _fc_pt, _fc_ct,
                     'one proxy call per (project, rule text version) with any text (instructions, fields text or item texts), two questions per non-app-filled field; app-filled fields are decided from the template and cost nothing; '

@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a27537-5269-76e9-bb08-fcfa0c2522c6 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27aa2-a8e2-759b-a168-f70e2939c6e8 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: Private pipeline for the Worker Investigation app (request queue, per-worker evidence tables). Not for sharing.
   projectId: 01a233cd-4b50-709a-9960-ab00a4bec040 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation – pipeline (private)
@@ -436,11 +436,14 @@ cells:
                 time.sleep((2 ** k) * 2 + random.random())
             return None, err, code
 
-        def wi_insert_json(table, columns, select_exprs, rows, chunk=40):
-            """INSERT rows (list of dicts) through one JSON literal per chunk: INSERT ... SELECT ... FROM TABLE(FLATTEN(PARSE_JSON('...')))."""
+        def wi_insert_json(table, columns, select_exprs, rows, chunk=40, unless=None):
+            """INSERT rows (list of dicts) through one JSON literal per chunk: INSERT ... SELECT ... FROM TABLE(FLATTEN(PARSE_JSON('...'))).
+            unless: a condition on t (a row already in the table) and f (the new row) that is true when both have the same key. A new row whose key the table already holds is not inserted,
+            so two runs that work out the same cache entry at the same time store it once (runs can overlap, and the cache tables have no unique key)."""
             for i in range(0, len(rows), chunk):
                 lit = wi_sqlstr(json.dumps(rows[i:i + chunk]))
-                wi_dc.query("INSERT INTO %s.%s (%s) SELECT %s FROM TABLE(FLATTEN(PARSE_JSON(%s))) f" % (WI_SCHEMA, table, columns, select_exprs, lit))
+                wi_dc.query("INSERT INTO %s.%s (%s) SELECT %s FROM TABLE(FLATTEN(PARSE_JSON(%s))) f%s" % (WI_SCHEMA, table, columns, select_exprs, lit,
+                                   (" WHERE NOT EXISTS (SELECT 1 FROM %s.%s t WHERE %s)" % (WI_SCHEMA, table, unless)) if unless else ""))
 
         def wi_write_ledger(step, considered, sent, hits, errors, pt, ct, notes, version=None):
             if not RUN_INFERENCE:      # inference off: no spend row
@@ -2193,7 +2196,8 @@ cells:
                     "%s, f.value:iid::string, %s, %s, f.value:field::string, %s, f.value:q::string, f.value:purpose::string, f.value:pconf::float, f.value:pprobs, f.value:served::string, f.value:pt::number, f.value:ct::number, f.value:raw::string, "
                     "%s, CURRENT_TIMESTAMP(), f.value:rule::string, f.value:rconf::float, f.value:rprobs, f.value:basis::string, f.value:eff::string, %s, f.value:noinst::boolean, f.value:pbasis::string, "
                     "f.value:rule_state::string, %s, f.value:psource::string, f.value:reasons::string, f.value:deliv::boolean, f.value:conflict::boolean"
-                    % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['sha']), wi_sqlstr(p['rule_sha'])), _r['rows'], chunk=20)
+                    % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['sha']), wi_sqlstr(p['rule_sha'])), _r['rows'], chunk=20,      # two runs can both delete and then both insert: the second insert finds the rows and adds nothing
+                    unless="t.PROJECT_ID = %s AND t.DEST_ITEM_ID = f.value:iid::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s AND t.RULE_TEXT_SHA256 = %s" % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['rule_sha'])))
                 wi_insert_json('FIELD_CONTEXT',
                     'PROJECT_ID, CONTEXT_SHA256, MODEL, PROMPT_VERSION, PROJECT_NAME, INSTRUCTIONS_CHARS, INSTRUCTIONS_USED_CHARS, TRUNCATED, FIELDS_TEXT_CHARS, NO_INSTRUCTIONS, FIELDS_ASKED, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, RUN_ID, LABELLED_AT, SERVED_MODEL, '
                     'RULE_TEXT_SHA256, ITEM_TEXTS_COUNT, ITEM_TEXTS_CHARS, ITEM_TEXTS_USED_CHARS, ITEM_TEXTS_TRUNCATED',
@@ -2201,7 +2205,8 @@ cells:
                     "%s, f.value:n_it::number, f.value:it_total::number, f.value:it_used::number, f.value:it_trunc::boolean"
                     % (wi_sqlstr(p['pid']), wi_sqlstr(p['sha']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['name']), wi_sqlstr(RUN_ID), wi_sqlstr(p['rule_sha'])),
                     [{'ichars': len(p['instr']), 'used': ctx['used'], 'trunc': ctx['trunc'], 'ftchars': len(p['ft']), 'noinst': ctx['noinst'], 'fields': '\n'.join(it['f'] for it in p['items']),
-                      'raw': ctx['raw'], 'pt': ctx['pt'], 'ct': ctx['ct'], 'served': ctx['served'], 'n_it': p['n_it'], 'it_total': p['it_total'], 'it_used': p['it_used'], 'it_trunc': p['it_trunc']}])
+                      'raw': ctx['raw'], 'pt': ctx['pt'], 'ct': ctx['ct'], 'served': ctx['served'], 'n_it': p['n_it'], 'it_total': p['it_total'], 'it_used': p['it_used'], 'it_trunc': p['it_trunc']}],
+                    unless="t.PROJECT_ID = %s AND t.MODEL = %s AND t.PROMPT_VERSION = %s AND t.RULE_TEXT_SHA256 = %s" % (wi_sqlstr(p['pid']), wi_sqlstr(MODEL), wi_sqlstr(FIELD_RULE_VERSION), wi_sqlstr(p['rule_sha'])))
 
             wi_write_ledger('field_context', len(_fc_projects), _fc_calls, _fc_hits, _fc_err, _fc_pt, _fc_ct,
                             'one proxy call per (project, rule text version) with any text (instructions, fields text or item texts), two questions per non-app-filled field; app-filled fields are decided from the template and cost nothing; '
@@ -2308,7 +2313,8 @@ cells:
             _pl_cols = 'TEXT_SHA256, FIELD_PURPOSE, MODEL, PROMPT_VERSION, LABEL, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, TEXT_LENGTH, RUN_ID, LABELLED_AT, CONFIDENCE, PROBABILITIES, SERVED_MODEL'
             _pl_exprs = ("f.value:sha::string, f.value:purpose::string, %s, %s, f.value:label::string, f.value:raw::string, f.value:pt::number, f.value:ct::number, f.value:len::number, %s, CURRENT_TIMESTAMP(), "
                          "f.value:conf::float, f.value:probs, f.value:served::string" % (wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION), wi_sqlstr(RUN_ID)))
-            wi_insert_json('PASTE_LABELS', _pl_cols, _pl_exprs, _pl_rows)
+            wi_insert_json('PASTE_LABELS', _pl_cols, _pl_exprs, _pl_rows,      # a key another run labelled meanwhile is not stored again
+                           unless="t.TEXT_SHA256 = f.value:sha::string AND t.FIELD_PURPOSE = f.value:purpose::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s" % (wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION)))
 
             _pl_written = int(wi_dc.query("SELECT COUNT(*) AS N FROM %s.PASTE_LABELS WHERE RUN_ID = %s AND MODEL = %s AND PROMPT_VERSION = %s"
                                           % (WI_SCHEMA, wi_sqlstr(RUN_ID), wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION))).iloc[0, 0])
@@ -2339,6 +2345,7 @@ cells:
         else:
             _wi_dep_wi_done_views_a = wi_done_labels  # runs after the previous step (Hex may otherwise reorder independent cells)
             # Views needed before the retention step: PASTE_EVENTS_LABELLED joins each paste to its field purpose, the rule as of submission, template facts and the label for (text, purpose).
+            # The cache tables (PASTE_LABELS, FIELD_PURPOSE) are read as one row per key (QUALIFY ROW_NUMBER() = 1): they have no unique key, and a second row for a key would show every paste twice.
             WI_VIEWS = [
                 ('PASTE_EVENTS_LABELLED', """
         CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.PASTE_EVENTS_LABELLED AS
@@ -2350,14 +2357,14 @@ cells:
             rrt.RULE_TEXT_SHA256 AS RULE_TEXT_SHA256, COALESCE(rrt.ASOF_DIFFERS_FROM_CURRENT, FALSE) AS RULE_TEXT_AS_OF_SUBMISSION_DIFFERS
           FROM HEX_DATA.__WORKER_INVESTIGATION.EVENTS e CROSS JOIN a
           LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.RESPONSE_RULE_TEXT rrt ON rrt.TASK_RESPONSE_ID = e.TASK_RESPONSE_ID
-          LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE fp ON fp.PROJECT_ID = e.PROJECT_ID AND fp.DEST_ITEM_ID = e.DEST_ITEM_ID AND fp.MODEL = a.MODEL AND fp.PROMPT_VERSION = a.FIELD_RULE_VERSION AND fp.RULE_TEXT_SHA256 = rrt.RULE_TEXT_SHA256
+          LEFT JOIN (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE QUALIFY ROW_NUMBER() OVER (PARTITION BY PROJECT_ID, DEST_ITEM_ID, MODEL, PROMPT_VERSION, RULE_TEXT_SHA256 ORDER BY LABELLED_AT DESC, RUN_ID DESC) = 1) fp ON fp.PROJECT_ID = e.PROJECT_ID AND fp.DEST_ITEM_ID = e.DEST_ITEM_ID AND fp.MODEL = a.MODEL AND fp.PROMPT_VERSION = a.FIELD_RULE_VERSION AND fp.RULE_TEXT_SHA256 = rrt.RULE_TEXT_SHA256
           LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.TEMPLATE_FIELDS tf ON tf.PROJECT_ID = e.PROJECT_ID AND tf.ITEM_ID = e.DEST_ITEM_ID
           WHERE e.ACTION = 'pasted'
         )
         SELECT x.*, l.LABEL AS PASTE_LABEL, l.CONFIDENCE AS LABEL_CONFIDENCE, l.PROBABILITIES AS LABEL_PROBABILITIES, l.MODEL AS LABEL_MODEL,
           l.PROMPT_VERSION AS LABEL_PROMPT_VERSION, l.RAW_OUTPUT AS LABEL_RAW_OUTPUT, x.TEXT_CAPPED AS LABEL_ON_PREFIX_ONLY
         FROM x CROSS JOIN a
-        LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.PASTE_LABELS l ON l.TEXT_SHA256 = x.TEXT_SHA256 AND l.FIELD_PURPOSE = x.FIELD_PURPOSE AND l.MODEL = a.MODEL AND l.PROMPT_VERSION = a.PROMPT_VERSION
+        LEFT JOIN (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.PASTE_LABELS QUALIFY ROW_NUMBER() OVER (PARTITION BY TEXT_SHA256, FIELD_PURPOSE, MODEL, PROMPT_VERSION ORDER BY LABELLED_AT, RUN_ID) = 1) l ON l.TEXT_SHA256 = x.TEXT_SHA256 AND l.FIELD_PURPOSE = x.FIELD_PURPOSE AND l.MODEL = a.MODEL AND l.PROMPT_VERSION = a.PROMPT_VERSION
         """),
             ]
             for _n, _q in WI_VIEWS:
@@ -2581,7 +2588,8 @@ cells:
             _cf_bad = [x for x in _cf_results if 'error' in x]
             wi_insert_json('ARTIFACT_CONFORMS', 'ARTIFACT_SHA256, DELIVERED_SHA256, MODEL, PROMPT_VERSION, NOUL, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, ARTIFACT_CHARS, ARTIFACT_CHARS_SENT, DELIVERED_CHARS, DELIVERED_CHARS_SENT, SERVED_MODEL, RUN_ID, ASKED_AT',
                 "f.value:a::string, f.value:d::string, %s, %s, f.value:noul::float, f.value:raw::string, f.value:pt::number, f.value:ct::number, f.value:alen::number, f.value:asent::number, f.value:dlen::number, f.value:dsent::number, f.value:served::string, %s, CURRENT_TIMESTAMP()"
-                % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION), wi_sqlstr(RUN_ID)), _cf_ok, chunk=10)
+                % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION), wi_sqlstr(RUN_ID)), _cf_ok, chunk=10,      # a pair another run asked meanwhile is not stored again
+                unless="t.ARTIFACT_SHA256 = f.value:a::string AND t.DELIVERED_SHA256 = f.value:d::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s" % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION)))
             _cf_pt, _cf_ct = sum(x['pt'] for x in _cf_ok), sum(x['ct'] for x in _cf_ok)
             wi_write_ledger('artifact_conforms', len(_cf_keys), len(_cf_todo), _cf_hits, len(_cf_bad), _cf_pt, _cf_ct,
                             'one noul call per distinct (artifact text, delivered text) pair among pastes that pass every other gate and do not already recur; errors are not cached', version=CONFORMS_PROMPT_VERSION)
@@ -2676,8 +2684,8 @@ cells:
           JOIN HEX_DATA.__WORKER_INVESTIGATION.TEMPLATE_FIELDS tf ON tf.PROJECT_ID = rf.PROJECT_ID AND tf.ITEM_ID = rf.ITEM_ID AND tf.IS_DELIVERABLE
           CROSS JOIN a
           LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.RESPONSE_RULE_TEXT rrt ON rrt.TASK_RESPONSE_ID = rf.TASK_RESPONSE_ID
-          LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE fp ON fp.PROJECT_ID = rf.PROJECT_ID AND fp.DEST_ITEM_ID = rf.ITEM_ID AND fp.MODEL = a.MODEL AND fp.PROMPT_VERSION = a.FIELD_RULE_VERSION AND fp.RULE_TEXT_SHA256 = rrt.RULE_TEXT_SHA256
-          JOIN HEX_DATA.__WORKER_INVESTIGATION.PASTE_LABELS l ON l.TEXT_SHA256 = SHA2(rf.ROOT_TEXT, 256) AND l.FIELD_PURPOSE = fp.PURPOSE AND l.MODEL = a.MODEL AND l.PROMPT_VERSION = a.PROMPT_VERSION
+          LEFT JOIN (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE QUALIFY ROW_NUMBER() OVER (PARTITION BY PROJECT_ID, DEST_ITEM_ID, MODEL, PROMPT_VERSION, RULE_TEXT_SHA256 ORDER BY LABELLED_AT DESC, RUN_ID DESC) = 1) fp ON fp.PROJECT_ID = rf.PROJECT_ID AND fp.DEST_ITEM_ID = rf.ITEM_ID AND fp.MODEL = a.MODEL AND fp.PROMPT_VERSION = a.FIELD_RULE_VERSION AND fp.RULE_TEXT_SHA256 = rrt.RULE_TEXT_SHA256
+          JOIN (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.PASTE_LABELS QUALIFY ROW_NUMBER() OVER (PARTITION BY TEXT_SHA256, FIELD_PURPOSE, MODEL, PROMPT_VERSION ORDER BY LABELLED_AT, RUN_ID) = 1) l ON l.TEXT_SHA256 = SHA2(rf.ROOT_TEXT, 256) AND l.FIELD_PURPOSE = fp.PURPOSE AND l.MODEL = a.MODEL AND l.PROMPT_VERSION = a.PROMPT_VERSION
           WHERE LENGTH(rf.ROOT_TEXT) >= 20 AND l.LABEL NOT IN ('none', 'skipped_short', 'unparsed', 'refusal')
         ),
         cand AS (
@@ -2696,7 +2704,7 @@ cells:
           CROSS JOIN a
           LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.PASTE_RETENTION r ON c.SOURCE = 'paste' AND r.TASK_RESPONSE_ID = c.TASK_RESPONSE_ID AND r.EVENT_INDEX = c.EVENT_INDEX
           LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.ROOT_FIELD_TEXT rd ON c.SOURCE = 'paste' AND rd.TASK_RESPONSE_ID = c.TASK_RESPONSE_ID AND rd.ITEM_ID = c.ITEM_ID
-          LEFT JOIN HEX_DATA.__WORKER_INVESTIGATION.ARTIFACT_CONFORMS ac ON c.SOURCE = 'paste' AND ac.ARTIFACT_SHA256 = c.ARTIFACT_SHA256 AND ac.DELIVERED_SHA256 = SHA2(rd.ROOT_TEXT, 256) AND ac.MODEL = a.MODEL AND ac.PROMPT_VERSION = a.CONTEXT_PROMPT_VERSION || '.c2'
+          LEFT JOIN (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.ARTIFACT_CONFORMS QUALIFY ROW_NUMBER() OVER (PARTITION BY ARTIFACT_SHA256, DELIVERED_SHA256, MODEL, PROMPT_VERSION ORDER BY ASKED_AT, RUN_ID) = 1) ac ON c.SOURCE = 'paste' AND ac.ARTIFACT_SHA256 = c.ARTIFACT_SHA256 AND ac.DELIVERED_SHA256 = SHA2(rd.ROOT_TEXT, 256) AND ac.MODEL = a.MODEL AND ac.PROMPT_VERSION = a.CONTEXT_PROMPT_VERSION || '.c2'
         )
         SELECT g.EUID, g.SOURCE, g.TASK_RESPONSE_ID, g.TASK_ID, g.PROJECT_ID, g.PROJECT_NAME, g.EVENT_INDEX, g.EVENT_TIME, g.ITEM_ID, g.FIELD_LABEL,
           g.FIELD_PURPOSE, g.FIELD_PURPOSE_CONFIDENCE, g.PURPOSE_SOURCE, g.STATED_RULE, g.RULE_STATE, g.RULE_BASIS, g.EFFECTIVE_RULE, g.RULE_TEXT_AS_OF_SUBMISSION_DIFFERS,
@@ -2851,13 +2859,13 @@ cells:
         """),
                 ('FIELD_PURPOSE_ACTIVE', """
         CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE_ACTIVE AS
-        SELECT p.* FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE p JOIN HEX_DATA.__WORKER_INVESTIGATION.ACTIVE_CONFIG a ON p.MODEL = a.MODEL AND p.PROMPT_VERSION = a.FIELD_RULE_VERSION
+        SELECT p.* FROM (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE QUALIFY ROW_NUMBER() OVER (PARTITION BY PROJECT_ID, DEST_ITEM_ID, MODEL, PROMPT_VERSION, RULE_TEXT_SHA256 ORDER BY LABELLED_AT DESC, RUN_ID DESC) = 1) p JOIN HEX_DATA.__WORKER_INVESTIGATION.ACTIVE_CONFIG a ON p.MODEL = a.MODEL AND p.PROMPT_VERSION = a.FIELD_RULE_VERSION
         """),
                 ('FIELD_RULES_ACTIVE', """
         CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.FIELD_RULES_ACTIVE AS
         SELECT p.PROJECT_ID, p.DEST_ITEM_ID, p.FIELD_LABEL, p.RULE, p.RULE_STATE, NULL::VARCHAR AS QUOTE, p.RULE_CONFIDENCE AS CONFIDENCE, p.RULE_PROBABILITIES AS PROBABILITIES, p.RULE_BASIS, p.EFFECTIVE_RULE,
           p.NO_INSTRUCTIONS, p.PURPOSE_SOURCE, p.MODEL, p.PROMPT_VERSION, p.RUN_ID, p.CONTEXT_SHA256, p.RULE_TEXT_SHA256
-        FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE p JOIN HEX_DATA.__WORKER_INVESTIGATION.ACTIVE_CONFIG a ON p.MODEL = a.MODEL AND p.PROMPT_VERSION = a.FIELD_RULE_VERSION
+        FROM (SELECT * FROM HEX_DATA.__WORKER_INVESTIGATION.FIELD_PURPOSE QUALIFY ROW_NUMBER() OVER (PARTITION BY PROJECT_ID, DEST_ITEM_ID, MODEL, PROMPT_VERSION, RULE_TEXT_SHA256 ORDER BY LABELLED_AT DESC, RUN_ID DESC) = 1) p JOIN HEX_DATA.__WORKER_INVESTIGATION.ACTIVE_CONFIG a ON p.MODEL = a.MODEL AND p.PROMPT_VERSION = a.FIELD_RULE_VERSION
         """),
                 ('EVIDENCE', """
         CREATE OR REPLACE VIEW HEX_DATA.__WORKER_INVESTIGATION.EVIDENCE AS

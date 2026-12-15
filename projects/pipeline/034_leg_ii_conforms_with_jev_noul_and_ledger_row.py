@@ -74,7 +74,8 @@ GROUP BY 1, 2
     _cf_bad = [x for x in _cf_results if 'error' in x]
     wi_insert_json('ARTIFACT_CONFORMS', 'ARTIFACT_SHA256, DELIVERED_SHA256, MODEL, PROMPT_VERSION, NOUL, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, ARTIFACT_CHARS, ARTIFACT_CHARS_SENT, DELIVERED_CHARS, DELIVERED_CHARS_SENT, SERVED_MODEL, RUN_ID, ASKED_AT',
         "f.value:a::string, f.value:d::string, %s, %s, f.value:noul::float, f.value:raw::string, f.value:pt::number, f.value:ct::number, f.value:alen::number, f.value:asent::number, f.value:dlen::number, f.value:dsent::number, f.value:served::string, %s, CURRENT_TIMESTAMP()"
-        % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION), wi_sqlstr(RUN_ID)), _cf_ok, chunk=10)
+        % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION), wi_sqlstr(RUN_ID)), _cf_ok, chunk=10,      # a pair another run asked meanwhile is not stored again
+        unless="t.ARTIFACT_SHA256 = f.value:a::string AND t.DELIVERED_SHA256 = f.value:d::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s" % (wi_sqlstr(MODEL), wi_sqlstr(CONFORMS_PROMPT_VERSION)))
     _cf_pt, _cf_ct = sum(x['pt'] for x in _cf_ok), sum(x['ct'] for x in _cf_ok)
     wi_write_ledger('artifact_conforms', len(_cf_keys), len(_cf_todo), _cf_hits, len(_cf_bad), _cf_pt, _cf_ct,
                     'one noul call per distinct (artifact text, delivered text) pair among pastes that pass every other gate and do not already recur; errors are not cached', version=CONFORMS_PROMPT_VERSION)

@@ -89,11 +89,14 @@ def wi_post(body, timeout=180, tries=3):
         time.sleep((2 ** k) * 2 + random.random())
     return None, err, code
 
-def wi_insert_json(table, columns, select_exprs, rows, chunk=40):
-    """INSERT rows (list of dicts) through one JSON literal per chunk: INSERT ... SELECT ... FROM TABLE(FLATTEN(PARSE_JSON('...')))."""
+def wi_insert_json(table, columns, select_exprs, rows, chunk=40, unless=None):
+    """INSERT rows (list of dicts) through one JSON literal per chunk: INSERT ... SELECT ... FROM TABLE(FLATTEN(PARSE_JSON('...'))).
+    unless: a condition on t (a row already in the table) and f (the new row) that is true when both have the same key. A new row whose key the table already holds is not inserted,
+    so two runs that work out the same cache entry at the same time store it once (runs can overlap, and the cache tables have no unique key)."""
     for i in range(0, len(rows), chunk):
         lit = wi_sqlstr(json.dumps(rows[i:i + chunk]))
-        wi_dc.query("INSERT INTO %s.%s (%s) SELECT %s FROM TABLE(FLATTEN(PARSE_JSON(%s))) f" % (WI_SCHEMA, table, columns, select_exprs, lit))
+        wi_dc.query("INSERT INTO %s.%s (%s) SELECT %s FROM TABLE(FLATTEN(PARSE_JSON(%s))) f%s" % (WI_SCHEMA, table, columns, select_exprs, lit,
+                           (" WHERE NOT EXISTS (SELECT 1 FROM %s.%s t WHERE %s)" % (WI_SCHEMA, table, unless)) if unless else ""))
 
 def wi_write_ledger(step, considered, sent, hits, errors, pt, ct, notes, version=None):
     if not RUN_INFERENCE:      # inference off: no spend row

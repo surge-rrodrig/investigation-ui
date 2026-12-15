@@ -86,7 +86,8 @@ else:
     _pl_cols = 'TEXT_SHA256, FIELD_PURPOSE, MODEL, PROMPT_VERSION, LABEL, RAW_OUTPUT, PROMPT_TOKENS, COMPLETION_TOKENS, TEXT_LENGTH, RUN_ID, LABELLED_AT, CONFIDENCE, PROBABILITIES, SERVED_MODEL'
     _pl_exprs = ("f.value:sha::string, f.value:purpose::string, %s, %s, f.value:label::string, f.value:raw::string, f.value:pt::number, f.value:ct::number, f.value:len::number, %s, CURRENT_TIMESTAMP(), "
                  "f.value:conf::float, f.value:probs, f.value:served::string" % (wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION), wi_sqlstr(RUN_ID)))
-    wi_insert_json('PASTE_LABELS', _pl_cols, _pl_exprs, _pl_rows)
+    wi_insert_json('PASTE_LABELS', _pl_cols, _pl_exprs, _pl_rows,      # a key another run labelled meanwhile is not stored again
+                   unless="t.TEXT_SHA256 = f.value:sha::string AND t.FIELD_PURPOSE = f.value:purpose::string AND t.MODEL = %s AND t.PROMPT_VERSION = %s" % (wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION)))
 
     _pl_written = int(wi_dc.query("SELECT COUNT(*) AS N FROM %s.PASTE_LABELS WHERE RUN_ID = %s AND MODEL = %s AND PROMPT_VERSION = %s"
                                   % (WI_SCHEMA, wi_sqlstr(RUN_ID), wi_sqlstr(MODEL), wi_sqlstr(PROMPT_VERSION))).iloc[0, 0])

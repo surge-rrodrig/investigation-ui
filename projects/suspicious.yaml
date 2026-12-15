@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a27a48-91fc-756c-904f-3763d35cc9ed # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27abf-198e-7705-92ee-d19169a876ff # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a2602e-745d-716e-826f-455d365939f1 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Suspicious Workers Investigation
@@ -1949,7 +1949,7 @@ cells:
                     t = int(pd.Timestamp(r['event_at']).timestamp() * 1000)
                     for v in u[1]:
                         if v.get('a') is not None and v['a'] - 5000 <= t <= v['a'] + float(v.get('d') or 0) * 1000 + 5000:
-                            url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&ts=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
+                            url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&from=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
                             break
                 except Exception:
                     pass
@@ -2553,7 +2553,7 @@ cells:
                     for _, r in _es_ddr.iterrows():
                         _es_ddm = [x for x in (_es_ddj.loads(r['flags']) if isinstance(r.get('flags'), str) else []) if x.get('code') == _es_ddc]
                         if _es_ddm:
-                            _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&ts=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
+                            _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&from=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
                     _es_ddl = _es_ddl[:_ES_MAX_LINKS]
                     _es_ddt = str(_es_ddf.get('text') or '')
                     _es_ddk = wi_tk(_es_ddf.get('key'), _es_ddf.get('args')) if _es_ddf.get('key') else None      # the flag's sentence from the catalog (wording step 3), without its period
@@ -2929,7 +2929,7 @@ appLayout:
     - TABLE_OF_CONTENTS
   fullWidth: false
   tabs:
-    - tabId: 797fb655-9c97-41f4-87c1-24832ede7a87
+    - tabId: fb4fffe2-789a-41d1-9fc5-341e218c3c91
       name: Overview
       rows:
         - columns:

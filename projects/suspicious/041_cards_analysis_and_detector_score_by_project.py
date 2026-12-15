@@ -56,7 +56,7 @@ def sw_verdict_card(wi_verdict_evidence, wi_verdict_scope, wi_style, wi_dd_tasks
             t = int(pd.Timestamp(r['event_at']).timestamp() * 1000)
             for v in u[1]:
                 if v.get('a') is not None and v['a'] - 5000 <= t <= v['a'] + float(v.get('d') or 0) * 1000 + 5000:
-                    url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&ts=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
+                    url, at = 'https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s&from=%d' % (v['s'], v['v'], max(t - 10000, int(v['a']))), t
                     break
         except Exception:
             pass

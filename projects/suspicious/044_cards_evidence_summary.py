@@ -199,7 +199,7 @@ def sw_evidence_summary(wi_verdict_evidence, wi_verdict_scope, ai_scores, projec
             for _, r in _es_ddr.iterrows():
                 _es_ddm = [x for x in (_es_ddj.loads(r['flags']) if isinstance(r.get('flags'), str) else []) if x.get('code') == _es_ddc]
                 if _es_ddm:
-                    _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&ts=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
+                    _es_ddl.append('https://app.datadoghq.com/rum/replay/sessions/%s?seed=%s' % (r['session_id'], r['view_id']) + (('&from=%d' % int(_es_ddm[0]['ts'])) if _es_ddm[0].get('ts') else ''))
             _es_ddl = _es_ddl[:_ES_MAX_LINKS]
             _es_ddt = str(_es_ddf.get('text') or '')
             _es_ddk = wi_tk(_es_ddf.get('key'), _es_ddf.get('args')) if _es_ddf.get('key') else None      # the flag's sentence from the catalog (wording step 3), without its period

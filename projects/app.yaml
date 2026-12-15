@@ -1,6 +1,6 @@
 schemaVersion: 3
 meta:
-  sourceVersionId: 01a27538-7bf0-74ca-956c-68e97637afbb # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
+  sourceVersionId: 01a27a02-bf3b-73ef-88c8-2a6edae39f91 # DO NOT CHANGE - Hex uses this to match up project versions when reimporting the file
   description: null
   projectId: 01a22ca3-68f5-73c8-a5c1-cc21c2d787a0 # DO NOT CHANGE - Unique ID of the project from which this file was generated
   title: Worker Investigation
@@ -33,12 +33,12 @@ sharedAssets:
   externalFileIntegrations: []
 cells:
   - cellType: COMPONENT_IMPORT
-    cellId: 6e283089-eb06-4461-9a64-387e8d26f781 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
+    cellId: 229062a6-c39b-4e7f-ae8a-286075ea3259 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Wording"
     config:
       component:
         id: 01a26576-6b39-7129-8f0f-33f286b28bb8
-        version: "20"
+        version: "30"
   - cellType: COMPONENT_IMPORT
     cellId: 71280677-ac59-4981-9b00-fcd549930407 # DO NOT CHANGE - Hex uses this to match up cells when reimporting the file, and detect any changes to existing cells
     cellLabel: "Worker Investigation: Settings"
@@ -3264,7 +3264,12 @@ cells:
         conditionalFormatting: null
         calcs: null
         filters: null
-        columnProperties: []
+        columnProperties:
+          - originalName: row-index-0
+            renameTo: null
+            size: 28
+            wrapText: null
+            displayFormat: null
         columnOrdering: null
         customColumnOrdering: null
         pinnedColumns: null
@@ -3470,7 +3475,47 @@ cells:
         conditionalFormatting: null
         calcs: null
         filters: null
-        columnProperties: []
+        columnProperties:
+          - originalName: approval_status
+            renameTo: null
+            size: 138
+            wrapText: null
+            displayFormat: null
+          - originalName: blocked_at
+            renameTo: null
+            size: 112
+            wrapText: null
+            displayFormat: null
+          - originalName: row-index-0
+            renameTo: null
+            size: 39
+            wrapText: null
+            displayFormat: null
+          - originalName: soft_banned
+            renameTo: null
+            size: 120
+            wrapText: null
+            displayFormat: null
+          - originalName: team_cheating
+            renameTo: null
+            size: 132
+            wrapText: null
+            displayFormat: null
+          - originalName: team_detector_high
+            renameTo: null
+            size: 160
+            wrapText: null
+            displayFormat: null
+          - originalName: team_suspected
+            renameTo: null
+            size: 142
+            wrapText: null
+            displayFormat: null
+          - originalName: user_id
+            renameTo: null
+            size: 275
+            wrapText: null
+            displayFormat: null
         columnOrdering: null
         customColumnOrdering: null
         pinnedColumns: null
@@ -4391,8 +4436,8 @@ cells:
         # No model: every line is a fixed sentence filled from what the app already loads (verdict evidence, tiles, header chips,
         # per-project detector scores, teams, linked accounts, admin actions). Red flags only: evidence hits (smoking gun, strong sign) and red numbers. AI use first, then time,
         # poor work, the account, earlier actions. Lines that count responses carry up to _ES_MAX_LINKS example links. The summary is shown on screen; "Copy as" buttons put it on the
-        # clipboard as Markdown (Slack) or
-        # plain text (profile comment). Collapsed by default: only "Evidence summary" shows until it is clicked. The important part of each line is bold (not in plain text).
+        # clipboard as Markdown (Slack), rich text (Google Docs, email: the links arrive as links) or one spreadsheet cell (the AI-use lines only, kept in the one selected cell;
+        # no button when there is no AI-use line). The rich text and the spreadsheet cell carry their plain text too, which a field without formatting takes (profile comment). Collapsed by default: only "Evidence summary" shows until it is clicked. The important part of each line is bold (not in plain text).
         import re
         import pandas as pd
         from html import escape
@@ -4757,6 +4802,31 @@ cells:
                     '%s<div style="font-size:12px;color:#9ca3af">%s</div>' % (escape(_es_tag), _es_b(_es_money('\x00')).replace('\x00', '<a href="%s" target="_blank" style="%s">%s</a>' % (escape(_es_url), a, escape(_es_who))), li,
                                                                               ('<div style="font-size:14px;margin-bottom:8px">%s</div>' % escape(_es_fyi)) if _es_fyi else '', escape(_es_foot)))
 
+        def _es_rich():
+            """The summary as rich text for the clipboard: the same content as the Markdown, as HTML without colors or sizes, so it takes the style of the document it is pasted into."""
+            def lk(links):
+                return (' ' + ', '.join('<a href="%s">#%d</a>' % (escape(u), i + 1) for i, u in enumerate(links))) if links else ''
+            li = ''.join('<li>%s%s%s%s</li>' % (
+                ('<b>%s</b>' % escape(title)) if title else '', (' ' if title else '') + _es_b(text) if text else '', lk(links),
+                ('<ul>%s</ul>' % ''.join('<li>%s%s</li>' % (_es_b(t), lk(l)) for t, l in subs)) if subs else '')
+                for title, text, links, subs in _es_secs)
+            return '<p><code>%s</code></p><p>%s</p><ul>%s</ul>%s' % (
+                escape(_es_tag), _es_b(_es_money('\x00')).replace('\x00', '<a href="%s">%s</a>' % (escape(_es_url), escape(_es_who))), li, ('<p>%s</p>' % escape(_es_fyi)) if _es_fyi else '')
+
+        def _es_sheet():
+            """The AI-use lines only, for one spreadsheet cell (no tag, worker, earnings or other sections): the HTML and its plain text, or two empty texts when there is no
+            AI-use line. The HTML is a table of one cell with its lines separated by line breaks, because a spreadsheet gives every paragraph and list item a row of its own.
+            The lines start with a bullet character: a cell that starts with a dash can be read as a formula. It is pasted with the cell selected: a paste while typing in a
+            cell is always plain text."""
+            if not _es_ai:
+                return '', ''
+            def b(t):
+                return re.sub(r'\*\*(.+?)\*\*', r'<span style="font-weight:bold">\1</span>', escape(t))
+            def lk(links):
+                return (' ' + ', '.join('<a href="%s">#%d</a>' % (escape(u), i + 1) for i, u in enumerate(links))) if links else ''
+            return ('<table><tbody><tr><td>%s</td></tr></tbody></table>' % '<br>'.join('\u2022 ' + b(t) + lk(l) for t, l in _es_ai),
+                    '\n'.join('\u2022 ' + _es_nob(t) for t, l in _es_ai))
+
         if _es_secs and _es_euid:
             # "Copy as" buttons need the cell's script to run. Until it does (or if Hex ever stops running scripts in HTML output), the two texts are shown in fold-outs to select by hand.
             _es_pre = 'white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.5;background:#111827;border:1px solid #374151;border-radius:6px;padding:10px 12px;margin:6px 0 0 0;user-select:all;-webkit-user-select:all'
@@ -4764,13 +4834,14 @@ cells:
             _es_off = 'position:absolute;left:-9999px;top:0;width:10px;height:10px;opacity:0'
             import json as _es_jsm
             _es_js = _es_jsm.dumps      # text inside the script, as a JavaScript string
+            _es_sh, _es_shp = _es_sheet()
             display(HTML(
                 '<details style="background:#1f2937;border:1px solid #374151;border-radius:8px;padding:14px 18px;font-family:sans-serif;color:#f9fafb">'
                 '<summary style="cursor:pointer;font-size:14px">%s</summary>'
                 '<div style="margin-top:12px">%s</div>'
                 '<div id="es-copy" style="display:none;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:#9ca3af"><span>%s</span>'
-                '<button type="button" id="es-b-md" style="%s">%s</button><button type="button" id="es-b-txt" style="%s">%s</button><span id="es-msg"></span></div>'
-                '<textarea id="es-t-md" readonly style="%s">%s</textarea><textarea id="es-t-txt" readonly style="%s">%s</textarea>'
+                '<button type="button" id="es-b-md" style="%s">%s</button><button type="button" id="es-b-rich" style="%s">%s</button>%s<span id="es-msg"></span></div>'
+                '<textarea id="es-t-md" readonly style="%s">%s</textarea><textarea id="es-t-rich" readonly style="%s">%s</textarea><textarea id="es-t-sheet" readonly style="%s">%s</textarea><textarea id="es-t-sheet-txt" readonly style="%s">%s</textarea><textarea id="es-t-txt" readonly style="%s">%s</textarea>'
                 '<div id="es-fb" style="margin-top:12px;font-size:12px;color:#9ca3af">'
                 '<details><summary style="cursor:pointer">%s</summary><pre style="%s">%s</pre></details>'
                 '<details style="margin-top:6px"><summary style="cursor:pointer">%s</summary><pre style="%s">%s</pre></details></div>'
@@ -4782,13 +4853,23 @@ cells:
                 'try{t.focus();t.select();ok=document.execCommand("copy");window.getSelection().removeAllRanges();t.blur();}catch(e){ok=false;}'
                 'if(!ok&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value).then(function(){done(true,name);},function(){done(false,name);});return;}'
                 'done(ok,name);}'
+                # Rich text: the copy puts the HTML on the clipboard (with the plain text beside it, for places that take no formatting).
+                'function rich(id,pid,name){var h=document.getElementById(id).value,t=document.getElementById(pid),ok=false,set=false;'
+                'function on(e){e.clipboardData.setData("text/html",h);e.clipboardData.setData("text/plain",t.value);e.preventDefault();set=true;}'
+                'document.addEventListener("copy",on);'
+                'try{t.focus();t.select();ok=document.execCommand("copy")&&set;window.getSelection().removeAllRanges();t.blur();}catch(e){ok=false;}'
+                'document.removeEventListener("copy",on);'
+                'if(!ok&&navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([h],{type:"text/html"}),'
+                '"text/plain":new Blob([t.value],{type:"text/plain"})})]).then(function(){done(true,name);},function(){done(false,name);});return;}'
+                'done(ok,name);}'
                 'document.getElementById("es-b-md").addEventListener("click",function(){copy("es-t-md",%s);});'
-                'document.getElementById("es-b-txt").addEventListener("click",function(){copy("es-t-txt",%s);});'
+                'document.getElementById("es-b-rich").addEventListener("click",function(){rich("es-t-rich","es-t-txt",%s);});'
+                'var bs=document.getElementById("es-b-sheet");if(bs){bs.addEventListener("click",function(){rich("es-t-sheet","es-t-sheet-txt",%s);});}'
                 'row.style.display="flex";fb.style.display="none";window.__es_ready=true;'
                 '})();</script>'
-                '</details>' % (wi_t('summary.title'), _es_html(), wi_t('summary.copy.label'), _es_btn, wi_t('summary.copy.markdown'), _es_btn, wi_t('summary.copy.plain'), _es_off, escape(_es_md()), _es_off, escape(_es_plain()),
+                '</details>' % (wi_t('summary.title'), _es_html(), wi_t('summary.copy.label'), _es_btn, wi_t('summary.copy.markdown'), _es_btn, wi_t('summary.copy.rich'), ('<button type="button" id="es-b-sheet" style="%s">%s</button>' % (_es_btn, wi_t('summary.copy.sheet'))) if _es_sh else '', _es_off, escape(_es_md()), _es_off, escape(_es_rich()), _es_off, escape(_es_sh), _es_off, escape(_es_shp), _es_off, escape(_es_plain()),
                                 wi_t('summary.fallback', plain=False), _es_pre, escape(_es_md()), wi_t('summary.fallback', plain=True), _es_pre, escape(_es_plain()),
-                                _es_js(wi_t('summary.copy.copied_as')), _es_js(wi_t('summary.copy.failed')), _es_js(wi_t('summary.copy.name_markdown')), _es_js(wi_t('summary.copy.name_plain')))))
+                                _es_js(wi_t('summary.copy.copied_as')), _es_js(wi_t('summary.copy.failed')), _es_js(wi_t('summary.copy.name_markdown')), _es_js(wi_t('summary.copy.name_rich')), _es_js(wi_t('summary.copy.name_sheet')))))
         else:
             display(HTML(''))      # always an output: a cell with none shows Hex's "This Python cell has no outputs" box in the app (2026-12-09)
   - cellType: COMPONENT_IMPORT

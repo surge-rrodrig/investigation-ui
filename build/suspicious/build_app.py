@@ -112,7 +112,7 @@ cards_summary = (
                    'linked_accounts', 'referrals', 'admin_actions', 'worker_profile', 'earnings_summary', 'wi_evidence_owners', 'wi_dd_worker', 'wi_dd_replay'],
                   [("_es_df(globals().get('wi_dd_worker')), _es_df(globals().get('wi_dd_replay'))", "_es_df(wi_dd_worker), _es_df(wi_dd_replay)"),
                    ("    display(HTML(\n        '<details style=", "    return (\n        '<details style="),
-                   ("_es_js(wi_t('summary.copy.name_plain')))))", "_es_js(wi_t('summary.copy.name_plain'))))"),
+                   ("_es_js(wi_t('summary.copy.name_sheet')))))", "_es_js(wi_t('summary.copy.name_sheet'))))"),
                    ("    display(HTML(''))      #", "    return ''      #")],
                   "Evidence summary of one worker, collapsed; '' when there is no red flag to list."))
 

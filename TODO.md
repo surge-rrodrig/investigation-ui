@@ -23,7 +23,7 @@
 
 ## Later
 
-- [ ] Replace `HEX_RUN_TOKEN` with a workspace token ("Run projects" scope) before 2027-02-07, when the personal token expires.
+- [ ] Replace `HEX_RUN_TOKEN` with a workspace token ("Run projects" scope) before 2027-01-08, when the personal token expires.
   - Needs an admin to make the token. Replace the secret's value in both apps and the pipeline; no code change.
 
 ## Maybe
